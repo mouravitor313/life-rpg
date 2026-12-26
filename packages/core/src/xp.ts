@@ -10,6 +10,9 @@ export interface XpEntry {
   occurredAt: string
 }
 
+/** Fuso que define "o dia" no app inteiro. */
+export const DEFAULT_TIME_ZONE = 'America/Sao_Paulo'
+
 export interface ScoreOptions {
   /** Fuso usado para definir "o dia" no teto diário. */
   timeZone?: string
@@ -36,7 +39,7 @@ export function scoreEvents(
   registry: ModuleRegistry,
   options: ScoreOptions = {},
 ): XpEntry[] {
-  const timeZone = options.timeZone ?? 'America/Sao_Paulo'
+  const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE
   const ordered = [...events].sort(
     (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id),
   )
