@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>life-rpg: roadmap e telas</title>
+<style>
+  :root { color-scheme: dark; --bg: #101418; --panel: #182028; --line: #2a3542; --text: #e8edf2; --muted: #9aa8b6; --accent: #5fd4a0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 32px 64px; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 8px; }
+  h2 { font-size: 26px; margin: 56px 0 6px; }
+  h3 { font-size: 18px; line-height: 1.3; margin: 0; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .lead { max-width: 62ch; font-size: 17px; }
+  a { color: var(--accent); }
+  #roadmap { padding: 32px; margin: 32px -32px 0; background: var(--bg); }
+  #roadmap h2 { margin-top: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 20px; margin: 14px 0 24px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 8px; }
+  .key { width: 22px; height: 12px; border-radius: 3px; border: 2px solid var(--line); }
+  .key.now { background: var(--accent); border-color: var(--accent); }
+  .key.opt { border-style: dashed; border-color: var(--muted); }
+  .group { font-size: 14px; color: var(--muted); margin: 22px 0 10px; }
+  .phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .phases.two { grid-template-columns: repeat(2, 1fr); }
+  .phase { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; break-inside: avoid; }
+  .phase.now { border-color: var(--accent); }
+  .phase.opt { border-style: dashed; border-color: var(--muted); }
+  .phase .top { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--muted); }
+  .phase.now .status { color: var(--accent); font-weight: 600; }
+  .phase p { font-size: 15px; }
+  .shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 24px; margin-top: 24px; align-items: start; }
+  figure { margin: 0; break-inside: avoid; }
+  figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { margin-top: 10px; font-size: 15px; }
+  figcaption strong { display: block; }
+  @media screen and (max-width: 760px) {
+    main { padding: 32px 18px 48px; } #roadmap { margin-inline: -18px; padding: 24px 18px; }
+    h1 { font-size: 32px; } .phases, .phases.two, .shots { grid-template-columns: 1fr; }
+  }
+  @page { size: 1184px 1310px; margin: 0; }
+  @media print { #telas { break-before: page; } main { padding-bottom: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>life-rpg</h1>
+  <p class="lead">Hábitos, tarefas e missões da vida real viram XP, atributos e níveis, no desktop e no Android.</p>
+
+  <section id="roadmap">
+    <h2>Roadmap</h2>
+    <p class="muted">Cada fase termina num estado usável no dia a dia. Situação em 26/12/2026.</p>
+    <ul class="legend">
+      <li><span class="key now"></span>Em andamento</li>
+      <li><span class="key"></span>A fazer</li>
+      <li><span class="key opt"></span>Opcional</li>
+    </ul>
+
+    <p class="group">Primeiro: base de todas as outras</p>
+    <div class="phases two">
+      <article class="phase now"><div class="top"><span>Fase 0</span><span class="status">Quase pronta</span></div><h3>Fundação</h3><p>Núcleo de eventos, banco, login e sincronização. Faltam o cofre da sessão e o instalador do desktop.</p></article>
+      <article class="phase now"><div class="top"><span>Fase 1</span><span class="status">Em testes no celular</span></div><h3>Personagem, hábitos e GTD</h3><p>Atributos, histórico de XP, hábitos, tarefas e missões. Faltam três conferências no celular.</p></article>
+    </div>
+
+    <p class="group">Depois: módulos independentes, em qualquer ordem</p>
+    <div class="phases">
+      <article class="phase"><div class="top"><span>Fase 2</span></div><h3>Corpo</h3><p>Peso e passos pelo Health Connect, treinos, alimentação e gráficos. Balança BLE é opcional.</p></article>
+      <article class="phase"><div class="top"><span>Fase 3</span></div><h3>Finanças</h3><p>Gastos, orçamento mensal, metas de poupança e importação de CSV.</p></article>
+      <article class="phase"><div class="top"><span>Fase 4</span></div><h3>Estudos, notas e carreira</h3><p>Biblioteca, roadmaps de estudo, notas em markdown e conquistas.</p></article>
+      <article class="phase"><div class="top"><span>Fase 5</span></div><h3>Spotify</h3><p>Primeiro o Gate 0, que define o que guardar. Depois conexão, importação, coleta e gráficos.</p></article>
+      <article class="phase"><div class="top"><span>Fase 6</span></div><h3>Mídia e pessoas</h3><p>Livros, filmes, séries, contatos e interações.</p></article>
+      <article class="phase opt"><div class="top"><span>Fase 8</span><span>Opcional</span></div><h3>Rádio e navegação</h3><p>Rádio com a tela bloqueada, favoritos sincronizados e mapa com GPS.</p></article>
+    </div>
+
+    <p class="group">Ao longo do caminho</p>
+    <article class="phase"><div class="top"><span>Fase 7</span><span>Contínua</span></div><h3>Acabamento</h3><p>Percentual de conclusão, medalhas, ferrugem dos atributos, widget do Android e recompensas.</p></article>
+  </section>
+
+  <section id="telas">
+    <h2>Telas do desktop</h2>
+    <p class="muted">App real rodando no navegador, com dados fictícios.</p>
+    <div class="shots">
+      <figure><img src="personagem-e-missoes.png" width="1856" height="1992" alt="Nível do personagem e três missões em andamento, uma delas pronta para concluir"><figcaption><strong>Personagem e missões</strong><span class="muted">Os objetivos avançam sozinhos com os registros.</span></figcaption></figure>
+      <figure><img src="atributos.png" alt="Sete atributos com nível e barra de progresso, com o histórico de XP de Ofício aberto"><figcaption><strong>Atributos</strong><span class="muted">Cada ponto de XP mostra de onde veio.</span></figcaption></figure>
+      <figure><img src="habitos.png" alt="Lista de hábitos do dia com sequências e o mapa do ano de um deles"><figcaption><strong>Hábitos</strong><span class="muted">Marcação em um toque, sequências e mapa do ano.</span></figcaption></figure>
+      <figure><img src="tarefas.png" alt="Próximas ações do GTD, com filtros por contexto e prioridades da semana"><figcaption><strong>Tarefas</strong><span class="muted">Listas do GTD e prioridades que viram a missão da semana.</span></figcaption></figure>
+    </div>
+  </section>
+</main>
+</body>
+</html>
