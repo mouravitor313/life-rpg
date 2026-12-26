@@ -46,7 +46,7 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 ## Corpo (Fase 2)
 
 **C1. Passos e caminhadas automáticos.** Quero que os passos e as caminhadas venham do Health Connect, sem digitar.
-- Fluxo: permissão uma vez → sincronização em segundo plano (a cada 15 min ou mais, e ao abrir o app).
+- Fluxo: permissão uma vez → sincronização ao abrir o app e por botão; em segundo plano só se o Android permitir e você autorizar.
 - Eventos: `steps.daily`, `walk.completed`.
 
 **C2. Peso.** Da balança via Health Connect ou digitado; gráfico com média móvel e a meta.
@@ -57,6 +57,12 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 
 **C4. Alimentação.** Registro leve: refeição, foto opcional, nota de 1 a 3 de qualidade; calorias são opcionais.
 - Evento: `meal.logged`.
+
+**C5. Controlar o que é importado.** Autorizo só os dados que quero, vejo o estado da conexão e posso revogar.
+- Fluxo: tela de conexão → pedir permissão de peso e passos → ver última leitura, sem dados, negado ou erro.
+
+**C6. Conferir e corrigir uma medição.** Vejo a origem e o horário de cada registro e corrijo sem apagar o histórico.
+- A correção é um evento novo, que revisa o anterior; reimportar não duplica XP.
 
 ## Finanças (Fase 3)
 
@@ -100,11 +106,13 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 
 **S1. Conectar a conta.** No desktop, "Conectar Spotify" abre o login; o token fica só no servidor.
 
-**S2. Importar meu histórico.** Envio os arquivos da exportação de privacidade e o app importa sem duplicar.
+**S2. Importar meu histórico.** Escolho os arquivos da exportação de privacidade, vejo uma prévia e o app importa sem duplicar. O JSON bruto não sai do aparelho. Depende do Gate 0.
 
-**S3. Ver rankings.** Top faixas, artistas e álbuns por semana, mês, ano e todo o período; horas ouvidas; mapa de calor por hora e dia.
+**S3. Ver rankings.** Top faixas, artistas e álbuns por semana, mês, ano e todo o período; horas ouvidas; mapa de calor por hora e dia. Depende do Gate 0; horas ouvidas só com o tempo real da exportação, nunca com a duração da faixa.
 
-**S4. Ser avisado para reconectar.** Dez dias antes de o acesso expirar (180 dias), recebo uma missão "Reconectar o Spotify".
+**S4. Ser avisado para reconectar.** Dez dias antes de o acesso expirar (180 dias), recebo um aviso com a data e, se o Gate 0 permitir, uma missão "Reconectar o Spotify". A coleta pausada fica visível.
+
+**S5. Desconectar.** Paro a coleta e os dados do Spotify são apagados em até cinco dias.
 
 ## Mídia (Fase 6)
 
@@ -119,3 +127,20 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 - Evento: `person.interaction`.
 
 **P3. Manter contato.** Defino a frequência por pessoa; o app gera a missão de contato quando o prazo vence.
+
+## Rádio (Fase 8, opcional)
+
+**R1. Achar uma emissora.** Busco por nome, estado e tags e vejo se ela está disponível.
+
+**R2. Ouvir com a tela bloqueada.** Toco, pauso e troco de emissora pelo app, pela notificação ou pela tela bloqueada. Sem rede, o app mostra o erro e deixa tentar de novo.
+
+**R3. Guardar favoritos.** Favorito uma emissora e a encontro no outro aparelho. Não rende XP.
+
+## Navegação (Fase 8, opcional)
+
+**NV1. Ver onde estou.** Mapa normal ou satélite com minha posição, a precisão e um botão para centralizar. Sem permissão, o mapa continua utilizável.
+
+**NV2. Rádio no mapa.** Vejo emissoras próximas e controlo o player sem sair do mapa.
+
+**NV3. Registrar um passeio (depois do MVP).** Inicio, pauso e encerro uma caminhada ou pedalada.
+- Evento: `navigation.trip.completed`, sem coordenadas.

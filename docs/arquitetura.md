@@ -134,7 +134,11 @@ Regras do contrato:
 | `pessoas` | Contatos, interações, lembrete de manter contato | Manual |
 | `midia` | Livros, filmes, séries, progresso, notas | Manual |
 | `notas` | Anotações em markdown ligadas a qualquer item | Manual |
-| `spotify` | Plays, catálogo local, rankings | API + exportação de histórico |
+| `spotify` | Plays, catálogo local, rankings (conforme o Gate 0) | API + exportação de histórico |
+| `radio` (opcional) | Emissoras favoritas | Radio Browser |
+| `navegacao` (opcional) | Nada por padrão; passeios no futuro | GPS do aparelho |
+
+Desenho detalhado: [corpo](corpo/04-corpo-arquitetura-e-fluxo.md), [spotify](spotify/spotify-architecture.md), [radio](radio.md) e [navegacao](gps.md).
 
 ## Sincronização
 
@@ -157,7 +161,7 @@ Sem motor de sync no início: para uma pessoa com dois aparelhos ele traz mais r
 
 ## Spotify
 
-Detalhes em [pesquisa/spotify.md](pesquisa/spotify.md). O que molda o desenho:
+Detalhes em [pesquisa/spotify.md](pesquisa/spotify.md), [desenho técnico](spotify/spotify-architecture.md) e [plano](spotify/spotify-roadmap.md). As tabelas, a retenção e a exclusão serão fechadas no Gate 0 do plano. Conteúdo do Spotify não vai para `events` nem `xp_ledger`, que não podem ser apagados. O que molda o desenho:
 
 - **Fluxo:** Authorization Code com segredo, feito por uma Edge Function. Os aplicativos nunca veem o token. O endereço de retorno é o HTTPS da própria função.
 - **Coleta:** `recently-played` devolve só as 50 últimas faixas e não traz podcasts nem tempo ouvido. O coletor roda a cada 10 minutos, com cursor no último `played_at`.
@@ -175,7 +179,7 @@ A política de desenvolvedor do Spotify (item III.13, vigente em 07/01/2027) pro
 - Basear os rankings na **exportação de privacidade** (são os seus dados pessoais, fora da API) e usar a API só para manter o histórico em dia.
 - Manter o app privado, sem distribuir, com atribuição e link para o Spotify nas telas.
 
-Risco aceito em 26/12/2026 (DEC-2026-12-26-04).
+Risco aceito em 26/12/2026 (DEC-2026-12-26-04). O Gate 0 do [plano](spotify/spotify-roadmap.md) ainda define o que guardar, por quanto tempo e como apagar.
 
 ## Decisões pendentes
 

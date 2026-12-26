@@ -25,5 +25,6 @@ Na raiz, com pnpm:
 - `pnpm --filter @life-rpg/mobile export:android`: empacota o JavaScript do Android (não exige JDK).
 - `pnpm --filter @life-rpg/mobile android`: gera e instala o APK (exige JDK 17, Android SDK e celular conectado).
 - Em `apps/mobile/android`, `.\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"`: gera só o APK, em `app/build/outputs/apk/release/`. Se a pasta não existir, ou se `app.json` ou os pacotes nativos mudaram, antes rode `npx expo prebuild --platform android` em `apps/mobile`.
+- `node scripts/github/sync.mjs`: cria no GitHub as issues de `scripts/github/tasks.mjs` que ainda não existem. Não altera as existentes; o estado das tarefas é o do GitHub.
 
 Antes de entregar: `pnpm typecheck` e `pnpm test` passando.
