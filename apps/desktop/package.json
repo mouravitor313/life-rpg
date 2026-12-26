@@ -16,6 +16,7 @@
     "@life-rpg/module-gtd": "workspace:*",
     "@life-rpg/module-habitos": "workspace:*",
     "@life-rpg/module-missoes": "workspace:*",
+    "@life-rpg/module-pessoas": "workspace:*",
     "@supabase/supabase-js": "^2.121.0",
     "@tauri-apps/api": "^2.13.0",
     "react": "19.3.0",

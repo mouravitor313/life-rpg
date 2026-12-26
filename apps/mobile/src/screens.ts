@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { demoScreen } from './Demo';
 import { gtdScreen } from './Gtd';
 import { habitsScreen } from './Habits';
+import { peopleScreen } from './People';
 import { questsScreen } from './Quests';
 import type { LifeData, LifeRpg } from './useLifeRpg';
 
@@ -16,7 +17,7 @@ export interface ModuleScreen {
 }
 
 /** Módulos na ordem em que aparecem na tela. */
-export const SCREENS: readonly ModuleScreen[] = [questsScreen, habitsScreen, gtdScreen, demoScreen];
+export const SCREENS: readonly ModuleScreen[] = [questsScreen, habitsScreen, gtdScreen, peopleScreen, demoScreen];
 
 export function describeEvent(event: LifeEvent, data: LifeData): string {
   for (const screen of SCREENS) {

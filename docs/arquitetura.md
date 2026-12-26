@@ -136,6 +136,15 @@ Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico
 - **Missão da semana:** pôr uma tarefa como prioridade cria a missão "Prioridades da semana" (secundária, 7 dias de prazo) ou acrescenta um objetivo a ela. É uma missão só, de 50 XP, para não render 50 XP por tarefa. O id vem da segunda-feira da semana. Quem liga tarefa e missão é o app (`taskSource`).
 - Limite conhecido: prioridade descartada, ou reaberta depois de já ter rendido XP, não se cumpre sozinha; tire-a editando a missão.
 
+### Módulo `pessoas`
+
+- `pessoas_people` guarda o cadastro: nome, como conheci, datas importantes (o ano é opcional) e notas. Pessoa é arquivada, nunca apagada pelo app.
+- O histórico vem dos eventos `person.interaction`. O payload só leva `personId`, porque eventos não podem ser apagados; o schema recusa campo a mais.
+- O tipo da interação (encontro, ligação ou mensagem) fica em `pessoas_interactions`, na linha com o mesmo id do evento. A linha de uma interação desfeita continua na tabela; quem conta são os eventos.
+- Um toque registra; tocar de novo desfaz o registro de hoje, com `person.interaction-undone`. O id é derivado da pessoa, do tipo e do dia: vale uma interação de cada tipo por pessoa por dia.
+- XP: 10 em Vínculos por interação, até 50 por dia.
+- `pessoas_interactions.person_id` não tem chave estrangeira: as tabelas são enviadas em paralelo, e a interação pode chegar ao banco antes da pessoa.
+
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |
