@@ -1,3 +1,4 @@
+import { LIBRARY_ITEM_ADDED } from '@life-rpg/module-estudos';
 import { EXPENSE_LOGGED } from '@life-rpg/module-financas';
 import {
   INBOX_ZERO, PROJECT_COMPLETED, REVIEW_COMPLETED, TASK_COMPLETED, type GtdItem,
@@ -33,6 +34,7 @@ export function objectiveSources(habits: readonly Habit[]): ObjectiveSource[] {
     { label: 'Caixa de entrada zerada', eventType: INBOX_ZERO, match: null },
     { label: 'Revisão semanal', eventType: REVIEW_COMPLETED, match: null },
     { label: 'Gasto lançado', eventType: EXPENSE_LOGGED, match: null },
+    { label: 'Material na biblioteca', eventType: LIBRARY_ITEM_ADDED, match: null },
     { label: 'Treino', eventType: 'demo.workout-completed', match: null },
     { label: 'Sessão de estudo', eventType: 'demo.study-session', match: null },
   ];

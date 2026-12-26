@@ -1,6 +1,7 @@
 import { createRegistry } from '@life-rpg/core'
 import { bodySettingsTable, corpo, stepsTable, weightsTable } from '@life-rpg/module-corpo'
 import { demo } from '@life-rpg/module-demo'
+import { estudos, libraryTable } from '@life-rpg/module-estudos'
 import { accountsTable, budgetsTable, expensesTable, financas } from '@life-rpg/module-financas'
 import { gtd, gtdTable } from '@life-rpg/module-gtd'
 import { habitos, habitsTable } from '@life-rpg/module-habitos'
@@ -8,7 +9,7 @@ import { missoes, questsTable } from '@life-rpg/module-missoes'
 import { interactionsTable, peopleTable, pessoas } from '@life-rpg/module-pessoas'
 
 /** Módulos ligados neste app. Mantenha a mesma lista no desktop e no celular. */
-export const registry = createRegistry([demo, habitos, gtd, missoes, financas, pessoas, corpo])
+export const registry = createRegistry([demo, habitos, gtd, missoes, financas, pessoas, corpo, estudos])
 
 /** Tabelas dos módulos ligados. O nome à esquerda é o que as telas usam em `life.data`. */
 export const tables = {
@@ -23,4 +24,5 @@ export const tables = {
   weights: weightsTable,
   steps: stepsTable,
   bodySettings: bodySettingsTable,
+  library: libraryTable,
 }

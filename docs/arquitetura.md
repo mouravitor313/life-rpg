@@ -171,6 +171,16 @@ Contratos e motivos no [ADR](corpo/05-adr-contratos-e-vigor.md). O que já exist
 - Registro corrigido por você não muda mais com a importação, nem quando a origem o exclui.
 - Vários itens de uma vez: `group.saveMany`, uma gravação local e um envio. "Apagar os dados do Corpo": `group.removeAll(['bodySettings', 'weights', 'steps'])`, com os ajustes primeiro, para nada ser reimportado se parar no meio. Precisa de rede. `useLifeRpg.ts` ainda não expõe os dois.
 
+### Módulo `estudos`
+
+- `estudos_items` guarda a biblioteca: PDF, artigo ou vídeo. Artigo e vídeo são só o link, HTTP ou HTTPS. O PDF, de até 50 MB, fica no bucket privado `estudos`, em `<id do dono>/<id do material>.pdf`; o banco não guarda o caminho.
+- O PDF só abre por URL assinada, criada na hora para o dono e válida por 5 minutos. No desktop, links e PDFs abrem no navegador padrão (`tauri-plugin-opener`, só para http e https).
+- O cadastro do PDF vai antes do arquivo, com `file_uploaded_at` nulo. Enquanto o servidor não confirma o envio, a tela mostra "Arquivo não enviado" nos dois apps e não oferece "Abrir". Sem internet ou interrompido, o envio não continua sozinho: toque em "Tentar de novo" ou, se o app fechou, escolha o PDF outra vez.
+- Reenviar substitui o arquivo, porque a tentativa anterior pode ter chegado sem a resposta voltar. Se o arquivo sumir do servidor, abrir devolve o material a "não enviado".
+- O evento `library.item.added` leva **só o id do material** e tem esse mesmo id. No PDF, ele só sai depois da confirmação do envio. Guardar material não rende XP: Mente vem de estudar.
+- Excluir apaga o arquivo, o que exige internet, preenche `deleted_at` e registra `library.item.removed`, que desfaz a entrada.
+- Limite conhecido: material excluído num aparelho durante o envio em outro pode voltar à lista.
+
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |
