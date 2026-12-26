@@ -1,8 +1,16 @@
 import { buildSheet, scoreEvents, type LifeEvent } from '@life-rpg/core'
-import { createEventStore, createSupabaseRemote, type EventStore } from '@life-rpg/data'
-import { registry } from '@life-rpg/module-demo'
+import {
+  createEventStore,
+  createSupabaseRemote,
+  createSupabaseTable,
+  createTableStore,
+  type EventStore,
+  type TableStore,
+} from '@life-rpg/data'
+import { checkEvent, habitsTable, type Habit } from '@life-rpg/module-habitos'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { registry } from './modules.config.ts'
 
 export type SyncState = 'sincronizando' | 'em dia' | 'offline'
 
@@ -33,23 +41,36 @@ export function useEvents(client: SupabaseClient, userId: string) {
       }),
     [client, userId],
   )
+  const habitStore: TableStore<Habit> = useMemo(
+    () =>
+      createTableStore({
+        remote: createSupabaseTable(client, habitsTable),
+        kv: window.localStorage,
+        namespace: userId,
+        table: habitsTable.table,
+      }),
+    [client, userId],
+  )
   const [events, setEvents] = useState<LifeEvent[]>(() => store.events())
-  const [pending, setPending] = useState(() => store.pendingCount())
+  const [habits, setHabits] = useState<Habit[]>(() => habitStore.items())
+  const [pending, setPending] = useState(() => store.pendingCount() + habitStore.pendingCount())
   const [sync, setSync] = useState<SyncState>('sincronizando')
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
     setEvents(store.events())
-    setPending(store.pendingCount())
-  }, [store])
+    setHabits(habitStore.items())
+    setPending(store.pendingCount() + habitStore.pendingCount())
+  }, [store, habitStore])
 
   const syncNow = useCallback(async () => {
     setSync('sincronizando')
-    const result = await store.sync()
-    setSync(result.online ? 'em dia' : 'offline')
-    setError(result.online ? result.error : null)
+    const [result, habitResult] = await Promise.all([store.sync(), habitStore.sync()])
+    const online = result.online && habitResult.online
+    setSync(online ? 'em dia' : 'offline')
+    setError(online ? (result.error ?? habitResult.error) : null)
     refresh()
-  }, [store, refresh])
+  }, [store, habitStore, refresh])
 
   useEffect(() => {
     void syncNow()
@@ -63,16 +84,9 @@ export function useEvents(client: SupabaseClient, userId: string) {
   }, [syncNow])
 
   const record = useCallback(
-    async (type: string, payload: Record<string, unknown>) => {
+    async (event: LifeEvent) => {
       try {
-        const result = await store.record({
-          id: crypto.randomUUID(),
-          module: 'demo',
-          type,
-          occurredAt: new Date().toISOString(),
-          payload,
-          source: 'manual',
-        })
+        const result = await store.record(event)
         setSync(result.error === null ? 'em dia' : 'offline')
         setError(result.ledgerError)
       } catch (e) {
@@ -83,6 +97,37 @@ export function useEvents(client: SupabaseClient, userId: string) {
     [store, refresh],
   )
 
+  const recordDemo = useCallback(
+    (type: string, payload: Record<string, unknown>) =>
+      record({
+        id: crypto.randomUUID(),
+        module: 'demo',
+        type,
+        occurredAt: new Date().toISOString(),
+        payload,
+        source: 'manual',
+      }),
+    [record],
+  )
+
+  const checkHabit = useCallback((habit: Habit) => record(checkEvent(habit, new Date())), [record])
+
+  const saveHabit = useCallback(
+    async (habit: Habit) => {
+      const saving = habitStore.save(habit)
+      refresh() // já está gravado neste aparelho; a tela não espera a rede
+      const result = await saving
+      setSync(result.error === null ? 'em dia' : 'offline')
+      refresh()
+    },
+    [habitStore, refresh],
+  )
+
+  const clear = useCallback(() => {
+    store.clear()
+    habitStore.clear()
+  }, [store, habitStore])
+
   const sheet = useMemo(() => buildSheet(scoreEvents(events, registry)), [events])
-  return { events, sheet, pending, sync, error, record, syncNow, clear: store.clear }
+  return { events, habits, sheet, pending, sync, error, recordDemo, checkHabit, saveHabit, syncNow, clear }
 }

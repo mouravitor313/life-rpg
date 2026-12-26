@@ -1,27 +1,29 @@
-import { ATTRIBUTES, type Attribute } from '@life-rpg/core'
+import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core'
+import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { Habits } from './Habits.tsx'
+import { LABELS } from './labels.ts'
 import { Login } from './Login.tsx'
 import { supabase } from './supabase.ts'
 import { useEvents, useSession } from './useLifeRpg.ts'
 
-const LABELS: Record<Attribute, string> = {
-  vigor: 'Vigor',
-  mente: 'Mente',
-  oficio: 'Ofício',
-  riqueza: 'Riqueza',
-  vinculos: 'Vínculos',
-  cultura: 'Cultura',
-  disciplina: 'Disciplina',
-}
-
-// Ações provisórias do módulo de exemplo; saem quando `habitos`, `corpo` e `estudos` existirem.
+// Ações provisórias do módulo de exemplo; saem quando `corpo` e `estudos` existirem.
 const ACTIONS = [
-  { label: 'Hábito feito', type: 'demo.habit-checked', payload: { difficulty: 2 } },
   { label: 'Treino de 50 min', type: 'demo.workout-completed', payload: { minutes: 50 } },
   { label: 'Estudo de 45 min', type: 'demo.study-session', payload: { minutes: 45 } },
 ] as const
 
-const EVENT_LABELS: Record<string, string> = Object.fromEntries(ACTIONS.map((a) => [a.type, a.label]))
+const EVENT_LABELS: Record<string, string> = {
+  ...Object.fromEntries(ACTIONS.map((a) => [a.type, a.label])),
+  'demo.habit-checked': 'Hábito feito',
+}
+
+function eventLabel(event: LifeEvent, habits: readonly Habit[]): string {
+  if (event.type === HABIT_CHECKED) {
+    return habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito'
+  }
+  return EVENT_LABELS[event.type] ?? event.type
+}
 
 export function App() {
   if (!supabase) {
@@ -45,7 +47,8 @@ function Gate({ client }: { client: SupabaseClient }) {
 }
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
-  const { events, sheet, pending, sync, error, record, syncNow, clear } = useEvents(client, session.user.id)
+  const { events, habits, sheet, pending, sync, error, recordDemo, checkHabit, saveHabit, syncNow, clear } =
+    useEvents(client, session.user.id)
   const recent = events.slice(-8).reverse()
 
   async function signOut() {
@@ -78,11 +81,13 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
 
       {error && <p className="error" role="alert">{error}</p>}
 
+      <Habits habits={habits} events={events} onCheck={checkHabit} onSave={saveHabit} />
+
       <section>
         <h2>Registrar</h2>
         <div className="actions">
           {ACTIONS.map((a) => (
-            <button key={a.type} onClick={() => void record(a.type, a.payload)}>{a.label}</button>
+            <button key={a.type} onClick={() => void recordDemo(a.type, a.payload)}>{a.label}</button>
           ))}
         </div>
       </section>
@@ -116,7 +121,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
           <ul className="events">
             {recent.map((e) => (
               <li key={e.id}>
-                <span>{EVENT_LABELS[e.type] ?? e.type}</span>
+                <span>{eventLabel(e, habits)}</span>
                 <span className="muted">{new Date(e.occurredAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               </li>
             ))}

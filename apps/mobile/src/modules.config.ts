@@ -1,0 +1,6 @@
+import { createRegistry } from '@life-rpg/core';
+import { demo } from '@life-rpg/module-demo';
+import { habitos } from '@life-rpg/module-habitos';
+
+/** Módulos ligados neste app. Mantenha a mesma lista no desktop e no celular. */
+export const registry = createRegistry([demo, habitos]);

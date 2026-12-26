@@ -14,10 +14,12 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.liferpg.mobile"
+      "package": "app.liferpg.mobile",
+      "permissions": ["android.permission.USE_EXACT_ALARM"]
     },
     "plugins": [
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-notifications"
     ]
   }
 }

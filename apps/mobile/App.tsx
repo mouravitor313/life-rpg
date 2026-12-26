@@ -1,29 +1,32 @@
-import { ATTRIBUTES, type Attribute } from '@life-rpg/core';
+import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core';
+import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Habits } from './src/Habits';
+import { LABELS } from './src/labels';
+import { cancelReminders, useHabitReminders } from './src/reminders';
 import { supabase } from './src/supabase';
 import { useEvents, useSession } from './src/useLifeRpg';
 
-const LABELS: Record<Attribute, string> = {
-  vigor: 'Vigor',
-  mente: 'Mente',
-  oficio: 'Ofício',
-  riqueza: 'Riqueza',
-  vinculos: 'Vínculos',
-  cultura: 'Cultura',
-  disciplina: 'Disciplina',
-};
-
-// Ações provisórias do módulo de exemplo; saem quando `habitos`, `corpo` e `estudos` existirem.
+// Ações provisórias do módulo de exemplo; saem quando `corpo` e `estudos` existirem.
 const ACTIONS = [
-  { label: 'Hábito feito', type: 'demo.habit-checked', payload: { difficulty: 2 } },
   { label: 'Treino de 50 min', type: 'demo.workout-completed', payload: { minutes: 50 } },
   { label: 'Estudo de 45 min', type: 'demo.study-session', payload: { minutes: 45 } },
 ] as const;
 
-const EVENT_LABELS: Record<string, string> = Object.fromEntries(ACTIONS.map((a) => [a.type, a.label]));
+const EVENT_LABELS: Record<string, string> = {
+  ...Object.fromEntries(ACTIONS.map((a) => [a.type, a.label])),
+  'demo.habit-checked': 'Hábito feito',
+};
+
+function eventLabel(event: LifeEvent, habits: readonly Habit[]): string {
+  if (event.type === HABIT_CHECKED) {
+    return habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito';
+  }
+  return EVENT_LABELS[event.type] ?? event.type;
+}
 
 export default function App() {
   return (
@@ -108,12 +111,15 @@ function Login({ client }: { client: SupabaseClient }) {
 }
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
-  const { events, sheet, pending, sync, error, record, syncNow, clear } = useEvents(client, session.user.id);
+  const { events, habits, sheet, pending, sync, error, recordDemo, checkHabit, saveHabit, syncNow, clear } =
+    useEvents(client, session.user.id);
+  const reminderWarning = useHabitReminders(habits, checkHabit);
   const recent = events.slice(-6).reverse();
 
   function signOut() {
     const leave = () => {
       clear();
+      void cancelReminders();
       void client.auth.signOut();
     };
     if (pending === 0) return leave();
@@ -127,7 +133,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
     sync === 'offline' ? 'Sem conexão: mostrando o que está salvo aqui' : sync === 'em dia' ? 'Em dia' : 'Sincronizando…';
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Text style={styles.title}>life-rpg</Text>
@@ -143,13 +149,16 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
+      {reminderWarning && <Text style={styles.error}>{reminderWarning}</Text>}
+
+      <Habits habits={habits} events={events} onCheck={checkHabit} onSave={saveHabit} />
 
       <Text style={styles.section}>REGISTRAR</Text>
       {ACTIONS.map((a) => (
         <Pressable
           key={a.type}
           style={styles.button}
-          onPress={() => void record(a.type, a.payload)}
+          onPress={() => void recordDemo(a.type, a.payload)}
           accessibilityRole="button"
         >
           <Text style={styles.buttonText}>{a.label}</Text>
@@ -180,7 +189,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       ) : (
         recent.map((e) => (
           <View key={e.id} style={styles.row}>
-            <Text style={styles.text}>{EVENT_LABELS[e.type] ?? e.type}</Text>
+            <Text style={styles.text}>{eventLabel(e, habits)}</Text>
             <Text style={styles.muted}>
               {new Date(e.occurredAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
             </Text>

@@ -1,9 +1,10 @@
 // Módulo de exemplo da Fase 0: serve de molde para os módulos reais e alimenta as cascas
-// dos dois apps até o Supabase ser ligado. Sai quando `habitos` e `gtd` existirem.
-import { createRegistry, defineModule, type LifeEvent, type Quest } from '@life-rpg/core'
+// dos dois apps. Sai quando `corpo` e `estudos` existirem. O evento `demo.habit-checked` não tem
+// mais botão (o módulo `habitos` o substituiu), mas continua aqui para pontuar o histórico.
+import { defineModule, type LifeEvent, type Quest } from '@life-rpg/core'
 import { z } from 'zod'
 
-const demo = defineModule({
+export const demo = defineModule({
   id: 'demo',
   version: '0.0.0',
   events: {
@@ -19,8 +20,6 @@ const demo = defineModule({
       xp: (e) => Math.floor((e.payload['minutes'] as number) / 5) * 5 },
   ],
 })
-
-export const registry = createRegistry([demo])
 
 const DAY = 86_400_000
 
