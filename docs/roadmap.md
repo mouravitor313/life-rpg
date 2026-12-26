@@ -37,7 +37,10 @@ Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido expl�
 ## Fase 1 — Personagem, hábitos e GTD (2 semanas)
 
 - Tela do personagem, atributos, histórico de XP, missões.
-- Módulo `habitos` com lembretes e sequências.
+- Módulo `habitos` com lembretes e sequências. Em 26/12/2026:
+  - [x] Cadastro, marcação, sequências e XP nos dois apps; mapa do ano no desktop. Migration aplicada.
+  - [ ] Conferir no celular os lembretes e o botão "Feito". Código pronto, mas depende do APK novo (DEC-2026-12-26-05). Antes de gerar o APK, rode `npx expo prebuild --platform android`: entraram um plugin e uma permissão.
+  - [ ] Desfazer uma marcação feita por engano.
 - Módulo `gtd`: captura, processamento, próximas ações, lembretes, revisão semanal.
 - Cache local e fila de saída no Android; "compartilhar para o app".
 

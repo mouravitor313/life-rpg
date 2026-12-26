@@ -18,12 +18,12 @@ App pessoal de um usuário só (desktop + Android + Supabase). Regras do portfó
 ## Comandos
 Na raiz, com pnpm:
 - `pnpm install`: dependências de todo o monorepo.
-- `pnpm test`: testes (hoje, o núcleo).
+- `pnpm test`: testes (núcleo, dados e módulos).
 - `pnpm typecheck`: tipos em todos os pacotes.
 - `pnpm dev:desktop`: dashboard no navegador, em http://localhost:5173.
 - `pnpm --filter @life-rpg/desktop tauri dev`: dashboard na janela do Tauri.
 - `pnpm --filter @life-rpg/mobile export:android`: empacota o JavaScript do Android (não exige JDK).
 - `pnpm --filter @life-rpg/mobile android`: gera e instala o APK (exige JDK 17, Android SDK e celular conectado).
-- Em `apps/mobile/android`, `.\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"`: gera só o APK, em `app/build/outputs/apk/release/`. Se a pasta não existir, antes rode `npx expo prebuild --platform android` em `apps/mobile`.
+- Em `apps/mobile/android`, `.\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"`: gera só o APK, em `app/build/outputs/apk/release/`. Se a pasta não existir, ou se `app.json` ou os pacotes nativos mudaram, antes rode `npx expo prebuild --platform android` em `apps/mobile`.
 
 Antes de entregar: `pnpm typecheck` e `pnpm test` passando.

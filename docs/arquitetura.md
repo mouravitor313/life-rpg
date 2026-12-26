@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado em 24/12/2026. Fontes e comparações em [pesquisa/stack.md](pesquisa/stack.md).
+Atualizado em 26/12/2026. Fontes e comparações em [pesquisa/stack.md](pesquisa/stack.md).
 
 ## Resposta curta
 
@@ -68,23 +68,31 @@ Cada subaplicativo é uma pasta em `packages/modules/<id>` que exporta um manife
 export const habitos = defineModule({
   id: 'habitos',
   version: '1.0.0',
-  migrations: './migrations',          // SQL próprio, tabelas com prefixo habitos_
-  events: { 'habit.checked': HabitChecked /* schema Zod */ },
+  events: { 'habit.checked': HabitCheckedSchema /* schema Zod */ },
   xpRules: [
-    { on: 'habit.checked', attribute: 'disciplina', xp: (e) => 10 * e.payload.difficulty },
+    { id: 'feito-disciplina', on: 'habit.checked', attribute: 'disciplina', dailyCap: 100,
+      xp: (e) => 10 * e.payload.difficulty },
   ],
-  questTemplates: [/* missões que o módulo sabe gerar */],
-  web: { routes, dashboardCards },     // telas do desktop
-  mobile: { screens, quickActions },   // telas e ações rápidas do Android
-  jobs: [/* tarefas agendadas, se houver */],
 })
 ```
+
+O que fica fora do manifesto, por enquanto:
+- **Migrations** em `supabase/migrations/`, com tabelas de prefixo `<id>_`, porque é onde a CLI do Supabase procura.
+- **Tabelas do módulo:** ele exporta uma descrição (nome, colunas, conversão) e o app a liga a `createTableStore` (`packages/data`), que cuida de cache, fila de saída e envio.
+- **Telas** em cada app (`apps/*/src`), e modelos de missão e tarefas agendadas quando o primeiro módulo precisar.
 
 Regras do contrato:
 - Um módulo **não importa outro**. Eles se enxergam só por eventos.
 - As tabelas do módulo guardam o estado dele; o evento é a ponte para XP e missões.
-- Ligar um módulo é acrescentá-lo a `modules.config.ts` e rodar as migrations. Desligar esconde as telas e para as regras, sem apagar dados.
+- Ligar um módulo é acrescentá-lo a `src/modules.config.ts` dos dois apps e rodar as migrations. Desligar esconde as telas e para as regras, sem apagar dados.
 - Cada release pode trazer módulos novos sem tocar em `packages/core`.
+
+### Módulo `habitos`
+
+- `habitos_habits` guarda só o cadastro. As marcações são os eventos `habit.checked`; sequências e mapa do ano são calculados a partir deles.
+- O id do evento é derivado do hábito e do dia: marcar duas vezes, ou em dois aparelhos sem internet, não duplica XP.
+- Dificuldade e atributo vão copiados no evento: editar o hábito não muda o XP já ganho. Hábito é arquivado, nunca apagado.
+- Ainda não dá para desfazer uma marcação, porque eventos são só de inserção.
 
 ## Módulos previstos
 
