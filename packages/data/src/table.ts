@@ -22,6 +22,8 @@ export interface TableRemote<T> {
   list(): Promise<T[]>
   /** Insere ou substitui pela chave `id`. */
   push(items: T[]): Promise<void>
+  /** Apaga de fato todas as linhas do usuário. Exige `grant delete` na tabela. */
+  removeAll(): Promise<void>
 }
 
 /** Estado editável de um módulo, gravado primeiro no aparelho. A última escrita vence. */
@@ -30,6 +32,13 @@ export interface TableStore<T> {
   pendingCount(): number
   /** Grava localmente na hora e tenta enviar. */
   save(item: T): Promise<FlushResult>
+  /** Como `save`, para vários itens: uma gravação local e um envio só. */
+  saveMany(items: readonly T[]): Promise<FlushResult>
+  /**
+   * Apaga de fato todas as linhas do usuário no servidor e, só então, o cache e a fila locais.
+   * Precisa de rede: se falhar, lança erro e nada muda no aparelho.
+   */
+  removeAll(): Promise<void>
   sync(): Promise<SyncResult>
   clear(): void
 }
@@ -78,6 +87,11 @@ export function createSupabaseTable<T extends { id: string }, Row extends object
       if (error) throw new Error(error.message)
       if (spec.children) await pushChildren(items, spec.children)
     },
+    async removeAll() {
+      // O RLS limita ao dono; a API só recusa apagar sem filtro nenhum.
+      const { error } = await client.from(spec.table).delete().not('id', 'is', null)
+      if (error) throw new Error(error.message)
+    },
   }
 }
 
@@ -101,7 +115,7 @@ export function createTableStore<T extends { id: string }>({
   const cached = () => readJson<T[]>(kv, cacheKey, [])
   const pending = () => readJson<T[]>(kv, pendingKey, [])
   const write = (key: string, items: T[]) => kv.setItem(key, JSON.stringify(items))
-  const overlay = (base: T[], changes: T[]) => [
+  const overlay = (base: readonly T[], changes: readonly T[]) => [
     ...new Map([...base, ...changes].map((item) => [item.id, item])).values(),
   ]
 
@@ -129,13 +143,26 @@ export function createTableStore<T extends { id: string }>({
     return { sent: batch.length, pending: rest.length, error: null }
   }
 
+  function clear() {
+    write(cacheKey, [])
+    write(pendingKey, [])
+  }
+
+  function saveMany(items: readonly T[]): Promise<FlushResult> {
+    if (items.length > 0) write(pendingKey, overlay(pending(), items))
+    return exclusive(flush)
+  }
+
   return {
     items: () => overlay(cached(), pending()),
     pendingCount: () => pending().length,
-    save(item) {
-      write(pendingKey, overlay(pending(), [item]))
-      return exclusive(flush)
-    },
+    save: (item) => saveMany([item]),
+    saveMany,
+    removeAll: () =>
+      exclusive(async () => {
+        await remote.removeAll()
+        clear()
+      }),
     sync: () =>
       exclusive(async () => {
         const flushed = await flush()
@@ -147,9 +174,6 @@ export function createTableStore<T extends { id: string }>({
           return { ...flushed, online: false, error }
         }
       }),
-    clear() {
-      write(cacheKey, [])
-      write(pendingKey, [])
-    },
+    clear,
   }
 }

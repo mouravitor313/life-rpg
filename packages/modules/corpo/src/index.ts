@@ -1,4 +1,7 @@
+export * from './events.ts'
 export * from './ids.ts'
 export * from './manifest.ts'
 export * from './normalize.ts'
 export * from './records.ts'
+export * from './revise.ts'
+export * from './tables.ts'

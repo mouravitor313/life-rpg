@@ -8,7 +8,7 @@ function setup() {
   const data = new Map<string, string>()
   const kv: KeyValueStore = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }
   const rows = new Map<string, Item>()
-  const state = { offline: false, onPush: () => {} }
+  const state = { offline: false, onPush: () => {}, onRemove: () => {} }
   const remote: TableRemote<Item> = {
     async list() {
       if (state.offline) throw new Error('sem rede')
@@ -18,6 +18,11 @@ function setup() {
       if (state.offline) throw new Error('sem rede')
       state.onPush()
       for (const i of items) rows.set(i.id, i)
+    },
+    async removeAll() {
+      if (state.offline) throw new Error('sem rede')
+      state.onRemove()
+      rows.clear()
     },
   }
   const open = (namespace = 'u1') => createTableStore<Item>({ remote, kv, namespace, table: 't' })
@@ -62,6 +67,69 @@ describe('tabela de módulo', () => {
     expect(store.items()).toEqual([{ id: 'a', name: 'dois' }])
     expect(rows.get('a')?.name).toBe('dois')
     expect(store.pendingCount()).toBe(0)
+  })
+
+  it('salva vários itens num envio só; o repetido vale pela última versão', async () => {
+    const { rows, state, open } = setup()
+    let pushes = 0
+    state.onPush = () => void pushes++
+    const store = open()
+    const batch = [{ id: 'a', name: 'um' }, { id: 'b', name: 'igual' }, { id: 'c', name: 'igual' }, { id: 'a', name: 'dois' }]
+    const saving = store.saveMany(batch)
+    expect(store.items()).toHaveLength(3) // já no aparelho, antes da rede
+    expect(await saving).toMatchObject({ sent: 3, pending: 0, error: null })
+    expect(pushes).toBe(1)
+    expect(rows.get('a')?.name).toBe('dois')
+  })
+
+  it('lote salvo offline fica inteiro na fila, e reenviar não duplica', async () => {
+    const { rows, state, open } = setup()
+    const batch = [{ id: 'a', name: 'um' }, { id: 'b', name: 'dois' }]
+    state.offline = true
+    expect(await open().saveMany(batch)).toMatchObject({ pending: 2, error: 'sem rede' })
+    await open().saveMany(batch)
+    expect(open().pendingCount()).toBe(2)
+    state.offline = false
+    await open().sync()
+    await open().saveMany(batch)
+    expect(rows.size).toBe(2)
+    expect(open().items()).toHaveLength(2)
+  })
+
+  it('apagar tudo limpa o servidor, o cache e a fila', async () => {
+    const { rows, state, open } = setup()
+    const store = open()
+    await store.save({ id: 'a', name: 'um' })
+    state.offline = true
+    await store.save({ id: 'b', name: 'na fila' })
+    state.offline = false
+    await store.removeAll()
+    expect(store.items()).toEqual([])
+    expect(store.pendingCount()).toBe(0)
+    await store.sync()
+    expect(rows.size).toBe(0)
+  })
+
+  it('sem rede, apagar tudo falha e não muda nada no aparelho', async () => {
+    const { state, open } = setup()
+    const store = open()
+    await store.save({ id: 'a', name: 'um' })
+    state.offline = true
+    await store.save({ id: 'b', name: 'na fila' })
+    await expect(store.removeAll()).rejects.toThrow('sem rede')
+    expect(store.items()).toHaveLength(2)
+    expect(store.pendingCount()).toBe(1)
+  })
+
+  it('o que é salvo durante a exclusão não volta para o servidor', async () => {
+    const { rows, state, open } = setup()
+    const store = open()
+    let late: Promise<unknown> | undefined
+    state.onRemove = () => void (late = store.save({ id: 'b', name: 'atrasado' }))
+    await store.removeAll()
+    await late
+    expect(rows.size).toBe(0)
+    expect(store.items()).toEqual([])
   })
 
   it('traz mudanças de outro aparelho e separa contas', async () => {
@@ -119,6 +187,12 @@ describe('tabela com filhas', () => {
       'DELETE filhas quest_id=eq.p1 id=not.in.(a,b)',
       'DELETE filhas quest_id=eq.p2',
     ])
+  })
+
+  it('apagar tudo manda um DELETE com filtro, que a API exige', async () => {
+    const { calls, remote } = setup()
+    await remote.removeAll()
+    expect(calls).toEqual(['DELETE pais id=not.is.null'])
   })
 
   it('falha nas filhas é erro, para o item continuar na fila, e nada é apagado', async () => {
