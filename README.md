@@ -50,7 +50,7 @@ As fases 0 e 1 são pré-requisito das outras; da 2 à 6 e na 8 a ordem é livre
 
 **Falta nas fases 0 e 1:**
 - [ ] Conferir no celular o aviso de tarefa, as prioridades da semana e a conclusão de uma missão
-- [ ] Guardar a sessão no cofre do sistema
+- [x] Guardar a sessão no cofre do sistema
 - [ ] Instalador do desktop
 
 ## Como rodar

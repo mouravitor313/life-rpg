@@ -23,7 +23,7 @@ Falta:
 - [ ] Criar os buckets privados quando o módulo de estudos chegar (`[E01]`, na Fase 4).
 - [x] Login nos dois apps e gravação de eventos reais, com cache local e fila de saída (`packages/data`, 10 testes). Feito em 24/12/2026.
 - [x] Teste de ponta a ponta com a conta real: login no desktop e no celular e sincronização entre os dois. Feito em 26/12/2026.
-- [ ] `[N01]` Guardar a sessão no cofre do sistema (hoje fica no armazenamento local do app, sem cifra).
+- [x] `[N01]` Guardar a sessão no cofre do sistema.
 - [x] Gravar o `xp_ledger` no banco (`packages/data/src/ledger.ts`). Conferido com a conta real pelo desktop em 26/12/2026.
 - [x] APK novo instalado por USB no Galaxy S24 em 26/12/2026, por cima do anterior, com tudo o que está pronto até o desfazer de hábito. Abre sem erro.
 - [x] Gravação do `xp_ledger` pelo celular conferida no Supabase em 26/12/2026, inclusive a retirada do XP ao desfazer.

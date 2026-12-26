@@ -153,7 +153,7 @@ Sem motor de sync no início: para uma pessoa com dois aparelhos ele traz mais r
 
 "Sem autenticação" aqui significa sem tela de cadastro, não sem proteção. O mínimo que é de fato seguro:
 
-1. **Uma conta** no Supabase Auth, com cadastro de novos usuários **desligado**. Você entra uma vez em cada aparelho. Hoje a sessão fica no armazenamento local de cada app, sem cifra; a meta é movê-la para o cofre do sistema (`expo-secure-store` no Android, cofre do Windows no desktop).
+1. **Uma conta** no Supabase Auth, com cadastro de novos usuários **desligado**. Você entra uma vez em cada aparelho. A sessão fica no cofre do sistema (`expo-secure-store` no Android, Gerenciador de Credenciais do Windows no desktop), dividida em partes por causa do limite de tamanho por valor. Só o dashboard aberto no navegador usa o `localStorage`, sem cifra.
 2. **RLS em todas as tabelas**, com política "só o dono lê e escreve". Buckets de arquivos privados, acessados por URL assinada.
 3. **Clientes só com a chave publicável.** A chave secreta do Supabase e os segredos do Spotify ficam nos segredos das Edge Functions. Nada disso vai no APK nem no Git.
 4. **Backup:** o plano grátis não tem backup automático. Um `pg_dump` semanal agendado no PC, cifrado, mais a exportação dos arquivos.
