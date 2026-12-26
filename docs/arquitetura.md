@@ -146,6 +146,10 @@ Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico
 - Categorias são uma lista fixa no código (`CATEGORIES`). O banco aceita ids novos, então criar uma não exige migration, e um app desatualizado ainda a lê.
 - `account_id` não tem chave estrangeira: cada tabela tem a sua fila, e o gasto feito sem internet pode chegar antes da conta nova.
 - Limite conhecido: gasto excluído num aparelho e corrigido em outro sem internet pode voltar à lista, com o evento desfeito.
+- **Orçamento:** `financas_budgets` guarda o limite de uma categoria a partir de um mês, até a linha seguinte dela. Só dá para mudar do mês atual em diante; limite nulo é categoria sem limite. O id vem da categoria e do mês.
+- Fechar o mês é um toque, depois que ele acaba, e registra `budget.month.closed` com o mês e duas contagens: categorias com limite e quantas ficaram dentro. O evento não leva valores nem nomes de categoria. O id vem do mês, então fechar duas vezes, ou em dois aparelhos, não duplica.
+- XP: 100 em Riqueza se todas as categorias com limite ficaram dentro dele; senão, o mês fecha sem XP. Categoria sem limite não conta.
+- **Gasto lançado, corrigido ou excluído depois do fechamento:** as barras e os totais mudam na hora; o evento e o XP, não. Se o resultado seria outro, a tela avisa e oferece "Refazer fechamento", que desfaz o anterior (`budget.month.reopened`) e registra um novo, com id derivado do número de vezes já desfeitas.
 
 ### Módulo `pessoas`
 

@@ -72,7 +72,7 @@ Payloads, ids e regras de XP: [ADR do Corpo](corpo/05-adr-contratos-e-vigor.md).
 - Evento: `expense.logged`, só com o id do gasto.
 
 **F2. Orçamento mensal por categoria.** Barras de gasto contra o limite.
-- Evento no fim do mês: `budget.month.closed` (rende medalha).
+- Evento no fim do mês: `budget.month.closed`. Rende 100 XP de Riqueza com todas as categorias dentro do limite; a medalha vem na A02.
 
 **F3. Metas de poupança.** "Cofrinhos" com valor-alvo e prazo; cada aporte avança a missão.
 - Evento: `savings.deposit`.
