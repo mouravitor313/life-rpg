@@ -1,6 +1,6 @@
 # Roadmap
 
-Cada fase termina num estado **usável no dia a dia**. As durações são estimativas para desenvolvimento com agentes e revisão sua, em tempo parcial. Quando o repositório for para o GitHub, cada fase vira um épico e as tarefas viram issues independentes.
+Cada fase termina num estado **usável no dia a dia**. As durações são estimativas para desenvolvimento com agentes e revisão sua, em tempo parcial. No GitHub, cada fase pode virar um épico e as tarefas, issues independentes.
 
 ## Faça já, fora do código
 
@@ -16,7 +16,7 @@ Feito em 24/12/2026:
 - [x] Casca do desktop (React + Vite + Tauri) e do Android (Expo) com a ficha do personagem em dados de exemplo.
 
 Falta:
-- [x] Projeto `life-rpg` no Supabase (organização pessoal, plano grátis, São Paulo, ref `bjgxdleiyplzjnhotrmk`), com a migration do núcleo aplicada e RLS ativo nas quatro tabelas. `pg_cron` e `pg_net` estão disponíveis e o Vault já vem instalado.
+- [x] Projeto `life-rpg` no Supabase (organização pessoal, plano grátis, São Paulo), com a migration do núcleo aplicada e RLS ativo nas quatro tabelas. `pg_cron` e `pg_net` estão disponíveis e o Vault já vem instalado.
 - [x] Conta de usuário criada no painel do Supabase.
 - [ ] Criar os buckets privados quando o módulo de estudos chegar.
 - [x] Login nos dois apps e gravação de eventos reais, com cache local e fila de saída (`packages/data`, 10 testes). Feito em 24/12/2026.
@@ -27,9 +27,9 @@ Falta:
 - [x] Gravação do `xp_ledger` pelo celular conferida no Supabase em 26/12/2026, inclusive a retirada do XP ao desfazer.
 - [x] JDK 17 e Android SDK (`C:\Android\Sdk`) instalados; APK de release arm64 instalado por USB no Galaxy S24 em 26/12/2026; abre na tela de login.
 - [ ] Instalador do desktop.
+- [x] Repositório público no GitHub, em 26/12/2026 (DEC-2026-12-26-06, que substitui a DEC-2026-12-26-01).
 
 Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido explícito):
-- Subir o repositório para o GitHub (DEC-2026-12-26-01).
 - Desligar o cadastro de novos usuários no Supabase (DEC-2026-12-26-02).
 - Backup do Supabase, inclusive o semanal por `pg_dump` (DEC-2026-12-26-03).
 

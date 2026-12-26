@@ -6,15 +6,44 @@ Uso de uma pessoa só. Não é um produto: não há multiusuário nem metas de e
 
 > Nome provisório. A identidade visual é original: jogos de mundo aberto servem só de referência de mecânicas (atributos que sobem com o uso, missões com objetivos, percentual de conclusão).
 
-## Estado
+## O que já funciona
 
-Fase 1 em andamento, com pendências da Fase 0. Stack decidida em 24/12/2026: Expo + Tauri + Supabase.
+- **Hábitos:** cadastro, marcação e desfazer, sequências, mapa do ano no desktop e lembretes no Android com botão "Feito".
+- **Tarefas (GTD):** captura, processamento, listas, projetos, repetição, lembretes, revisão semanal e "compartilhar para o app" no Android.
+- **Missões:** etapas, objetivos opcionais, progresso contado pelos registros e prioridades da semana.
+- **Personagem:** sete atributos com nível próprio e histórico do que rendeu XP.
+- **Sem internet:** tudo é gravado primeiro no aparelho e enviado quando a rede volta.
 
-Pronto: monorepo, núcleo (eventos, motor de XP, missões) com testes, projeto no Supabase com a migration do núcleo aplicada, e os dois apps com login, registro de eventos reais, cache local e fila de envio para quando não há rede. Módulos prontos: `habitos`, `gtd` e `missoes`, ainda sem teste no celular.
+Como funciona: cada ação vira um **evento**, que nunca é editado nem apagado, e o XP é sempre calculado a partir dos eventos. Mudar uma regra é só recalcular o histórico.
 
-Falta na Fase 0: guardar a sessão no cofre do sistema, reinstalar o APK com a gravação do `xp_ledger` e gerar o instalador do desktop. Detalhes em [docs/roadmap.md](docs/roadmap.md).
+## Roadmap
+
+Cada fase termina num estado usável no dia a dia. Tarefas e critérios de saída em [docs/roadmap.md](docs/roadmap.md).
+
+| Fase | Entrega | Situação |
+|---|---|---|
+| 0. Fundação | Monorepo, núcleo, banco, login, sincronização e casca dos dois apps | Quase pronta |
+| 1. Personagem, hábitos e GTD | Atributos, histórico de XP, hábitos, tarefas e missões | Em testes no celular |
+| 2. Corpo | Passos e peso pelo Health Connect, treinos, alimentação e gráficos | A fazer |
+| 3. Finanças | Gastos, orçamento mensal, metas de poupança e importação de CSV | A fazer |
+| 4. Estudos, notas e carreira | Biblioteca, roadmaps de estudo, notas em markdown e conquistas | A fazer |
+| 5. Spotify | Histórico de músicas, rankings e gráficos | A fazer |
+| 6. Mídia e pessoas | Livros, filmes, séries, contatos e interações | A fazer |
+| 7. Acabamento | Percentual de conclusão, medalhas, widget e recompensas | Contínua |
+
+As fases 0 e 1 são pré-requisito das outras; da 2 à 6 a ordem é livre.
+
+**Falta nas fases 0 e 1:**
+- [ ] Conferir no celular o aviso de tarefa, as prioridades da semana e a conclusão de uma missão
+- [ ] Guardar a sessão no cofre do sistema
+- [ ] Instalador do desktop
 
 ## Como rodar
+
+Você precisa de um projeto próprio no [Supabase](https://supabase.com), com as migrations de `supabase/migrations/` aplicadas e um usuário criado no painel.
+
+1. Copie `.env.example` para `.env.local` em `apps/desktop` e em `apps/mobile` e preencha o endereço e a chave publicável do projeto.
+2. Instale, teste e abra o dashboard em http://localhost:5173:
 
 ```
 pnpm install
@@ -22,7 +51,7 @@ pnpm test
 pnpm dev:desktop
 ```
 
-Antes, copie `.env.example` para `.env.local` em `apps/desktop` e em `apps/mobile` e preencha o endereço e a chave publicável do projeto Supabase.
+3. Para o Android (exige JDK 17, Android SDK e um celular conectado):
 
 ```
 pnpm --filter @life-rpg/mobile android
@@ -52,6 +81,5 @@ packages/
   modules/        Um pacote por subaplicativo (`habitos`, `gtd`, `missoes` e `demo`, o molde)
 supabase/
   migrations/     SQL versionado (núcleo e módulos)
-  functions/      Edge Functions (OAuth e coletor do Spotify, ingestão de arquivos)
 docs/             Arquitetura, roadmap, user stories, pesquisa
 ```
