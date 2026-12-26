@@ -1,11 +1,13 @@
 import { ATTRIBUTES, type Attribute, type LifeEvent } from '@life-rpg/core'
 import {
-  addDays, checksByHabit, describeFrequency, describeStreak, DIFFICULTIES, EMPTY_DRAFT, isDueToday, saveDraft,
-  setArchived, streakOf, today, WEEKDAY_LABELS, weekStart,
+  addDays, checkEvent, checksByHabit, describeFrequency, describeStreak, DIFFICULTIES, EMPTY_DRAFT, HABIT_CHECKED,
+  isDueToday, saveDraft, setArchived, streakOf, today, uncheckEvent, WEEKDAY_LABELS, weekStart,
   type Difficulty, type Frequency, type Habit, type HabitDraft,
 } from '@life-rpg/module-habitos'
 import { useState, type FormEvent } from 'react'
 import { LABELS } from './labels.ts'
+import type { ModuleScreen } from './screens.ts'
+import type { LifeRpg } from './useLifeRpg.ts'
 
 const NO_DAYS: ReadonlySet<string> = new Set()
 
@@ -231,4 +233,32 @@ function HabitForm({ habit, onClose, onSave }: { habit: Habit | null; onClose():
       </div>
     </form>
   )
+}
+
+export const habitActions = ({ history, record, save }: LifeRpg) => ({
+  check: (habit: Habit) => record(checkEvent(habit, new Date(), history())),
+  uncheck: async (habit: Habit) => {
+    const undo = uncheckEvent(habit, new Date(), history())
+    if (undo) await record(undo)
+  },
+  save: (habit: Habit) => save('habits', habit),
+})
+
+export const habitsScreen: ModuleScreen = {
+  describe: (event, { habits }) =>
+    event.type === HABIT_CHECKED
+      ? (habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito')
+      : null,
+  Section({ life }) {
+    const actions = habitActions(life)
+    return (
+      <Habits
+        habits={life.data.habits}
+        events={life.events}
+        onCheck={actions.check}
+        onUncheck={actions.uncheck}
+        onSave={actions.save}
+      />
+    )
+  },
 }

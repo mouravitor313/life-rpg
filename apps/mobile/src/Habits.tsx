@@ -1,15 +1,18 @@
 import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core';
 import {
+  checkEvent,
   checksByHabit,
   describeFrequency,
   describeStreak,
   DIFFICULTIES,
   EMPTY_DRAFT,
+  HABIT_CHECKED,
   isDueToday,
   saveDraft,
   setArchived,
   streakOf,
   today,
+  uncheckEvent,
   WEEKDAY_LABELS,
   type Frequency,
   type Habit,
@@ -19,6 +22,8 @@ import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LABELS } from './labels';
+import type { ModuleScreen } from './screens';
+import type { LifeRpg } from './useLifeRpg';
 
 const NO_DAYS: ReadonlySet<string> = new Set();
 
@@ -316,3 +321,31 @@ const styles = StyleSheet.create({
   secondaryText: { color: '#5fd4a0', fontSize: 16, fontWeight: '600' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
 });
+
+export const habitActions = ({ history, record, save }: LifeRpg) => ({
+  check: (habit: Habit) => record(checkEvent(habit, new Date(), history())),
+  uncheck: async (habit: Habit) => {
+    const undo = uncheckEvent(habit, new Date(), history());
+    if (undo) await record(undo);
+  },
+  save: (habit: Habit) => save('habits', habit),
+});
+
+export const habitsScreen: ModuleScreen = {
+  describe: (event, { habits }) =>
+    event.type === HABIT_CHECKED
+      ? (habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito')
+      : null,
+  Section({ life }) {
+    const actions = habitActions(life);
+    return (
+      <Habits
+        habits={life.data.habits}
+        events={life.events}
+        onCheck={actions.check}
+        onUncheck={actions.uncheck}
+        onSave={actions.save}
+      />
+    );
+  },
+};
