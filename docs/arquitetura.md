@@ -138,7 +138,7 @@ Regras do contrato:
 | `radio` (opcional) | Emissoras favoritas | Radio Browser |
 | `navegacao` (opcional) | Nada por padrão; passeios no futuro | GPS do aparelho |
 
-Desenho detalhado: [corpo](corpo/04-corpo-arquitetura-e-fluxo.md), [spotify](spotify/spotify-architecture.md), [radio](radio.md) e [navegacao](gps.md).
+Desenho detalhado: [corpo](corpo/04-corpo-arquitetura-e-fluxo.md) e o [ADR dos seus contratos](corpo/05-adr-contratos-e-vigor.md), [spotify](spotify/spotify-architecture.md), [radio](radio.md) e [navegacao](gps.md).
 
 ## Sincronização
 

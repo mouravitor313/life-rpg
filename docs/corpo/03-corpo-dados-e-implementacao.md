@@ -1,5 +1,7 @@
 # Corpo — contrato, persistência e tarefas
 
+> Contratos, exclusão e regras de Vigor foram decididos no [ADR](05-adr-contratos-e-vigor.md). Onde houver diferença, ele vence.
+
 ## Integração com o projeto
 Seguir `docs/arquitetura.md`, `docs/sistema-rpg.md` e o contrato de módulos existente. Proposta: `packages/modules/corpo` para schemas e regras puras; `apps/mobile` para integrações nativas; `packages/data` para persistência e fila; `apps/desktop` para visualização; migrations em `supabase/migrations`. Ajustar nomes à implementação real.
 

@@ -45,12 +45,14 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 
 ## Corpo (Fase 2)
 
+Payloads, ids e regras de XP: [ADR do Corpo](corpo/05-adr-contratos-e-vigor.md). Os eventos não levam medidas; elas ficam nas tabelas do módulo.
+
 **C1. Passos e caminhadas automáticos.** Quero que os passos e as caminhadas venham do Health Connect, sem digitar.
 - Fluxo: permissão uma vez → sincronização ao abrir o app e por botão; em segundo plano só se o Android permitir e você autorizar.
-- Eventos: `steps.daily`, `walk.completed`.
+- Eventos: `steps.daily`, um por marco do dia (4.000, 8.000 e 12.000 passos), e `walk.completed`.
 
 **C2. Peso.** Da balança via Health Connect ou digitado; gráfico com média móvel e a meta.
-- Evento: `weight.logged`.
+- Evento: `weight.logged`, que rende o mesmo XP para qualquer valor.
 
 **C3. Treino de academia.** Escolho o treino do dia, registro séries, carga e repetições; o app mostra o que fiz da última vez.
 - Evento: `workout.completed`.
@@ -62,7 +64,7 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 - Fluxo: tela de conexão → pedir permissão de peso e passos → ver última leitura, sem dados, negado ou erro.
 
 **C6. Conferir e corrigir uma medição.** Vejo a origem e o horário de cada registro e corrijo sem apagar o histórico.
-- A correção é um evento novo, que revisa o anterior; reimportar não duplica XP.
+- A correção revisa o registro e guarda o valor anterior. Se mudar o que conta (outro dia, um marco de passos, exclusão), o evento antigo é anulado por `body.event-voided`. Reimportar não duplica XP.
 
 ## Finanças (Fase 3)
 

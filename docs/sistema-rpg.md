@@ -15,7 +15,7 @@ Sobem com o uso, como nos jogos em que correr aumenta o fôlego.
 
 | Atributo | Alimentado por |
 |---|---|
-| Vigor | Caminhadas, treinos, peso dentro da meta, alimentação registrada |
+| Vigor | Passos, caminhadas, treinos, pesagem registrada (nunca o valor do peso), alimentação registrada |
 | Mente | Sessões de estudo, mini-missões de roadmap, livros técnicos |
 | Ofício | Marcos de carreira, projetos concluídos, competências |
 | Riqueza | Aportes na poupança, meses dentro do orçamento |
@@ -37,7 +37,7 @@ Cada atributo tem nível próprio de 1 a 100. O **nível do personagem** é a so
 
 | Tipo | Exemplo | Origem |
 |---|---|---|
-| Principal | "Chegar a 80 kg", "Mudar de cargo", "Reserva de 6 meses" | Você cria; tem etapas |
+| Principal | "Treinar 3 vezes por semana até março", "Mudar de cargo", "Reserva de 6 meses" | Você cria; tem etapas |
 | Secundária | "Terminar o livro X", "Roadmap de Rust, capítulo 3" | Você ou um módulo |
 | Diária | "8.000 passos", "Caixa de entrada zerada" | Gerada pelos módulos |
 | Contato | "Falar com Fulano este mês" | Módulo `pessoas` |
