@@ -19,8 +19,15 @@ h3 { margin: 0 0 12px; font-size: 18px; display: flex; align-items: center; gap:
 .level { display: flex; flex-direction: column; align-items: flex-end; }
 .level strong { font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
 ul { list-style: none; margin: 0; padding: 0; }
-.attributes li { display: grid; grid-template-columns: 110px 56px 1fr 130px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.attributes .name { font-weight: 600; }
+.attributes > li { border-bottom: 1px solid var(--line); }
+.attribute { position: relative; display: grid; grid-template-columns: 110px 56px 1fr 130px; align-items: center; gap: 12px; padding: 10px 0; }
+.attribute .name { background: none; color: var(--text); padding: 0; text-align: left; }
+.attribute .name::after { content: ''; position: absolute; inset: 0; }
+.attribute:hover .name { color: var(--accent); }
+.history { padding: 0 0 16px; margin: 0; }
+.history h4 { display: flex; justify-content: space-between; margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.history li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; overflow-wrap: anywhere; }
+.history .link { margin-top: 14px; }
 .attributes .lvl { font-variant-numeric: tabular-nums; }
 .attributes .xp { text-align: right; margin: 0; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }

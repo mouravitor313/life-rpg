@@ -194,9 +194,10 @@ export function useEvents(client: SupabaseClient, userId: string) {
     questStore.clear()
   }, [store, habitStore, gtdStore, questStore])
 
-  const sheet = useMemo(() => buildSheet(scoreEvents(events, registry)), [events])
+  const ledger = useMemo(() => scoreEvents(events, registry), [events])
+  const sheet = useMemo(() => buildSheet(ledger), [ledger])
   return {
-    events, habits, items, quests, sheet, pending, sync, error,
+    events, habits, items, quests, ledger, sheet, pending, sync, error,
     recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   }
 }

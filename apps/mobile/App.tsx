@@ -1,15 +1,15 @@
-import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core';
+import { type LifeEvent } from '@life-rpg/core';
 import { describeGtdEvent, isQuietEvent, type GtdItem } from '@life-rpg/module-gtd';
 import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos';
 import { describeQuestEvent, isQuietQuestEvent, toggleWeekly, weeklyQuest, type QuestRecord } from '@life-rpg/module-missoes';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Attributes } from './src/Attributes';
 import { CaptureButton, Gtd } from './src/Gtd';
 import { Habits } from './src/Habits';
-import { LABELS } from './src/labels';
 import { taskSource, tasksIn } from './src/objectiveSources';
 import { Quests } from './src/Quests';
 import { cancelReminders, useReminders } from './src/reminders';
@@ -124,12 +124,17 @@ function Login({ client }: { client: SupabaseClient }) {
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
   const {
-    events, habits, items, quests, sheet, pending, sync, error,
+    events, habits, items, quests, ledger, sheet, pending, sync, error,
     recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   } = useEvents(client, session.user.id);
   const reminderWarning = useReminders({ habits, items, onCheck: checkHabit, onChange: applyGtd });
   const shared = useSharedCapture(applyGtd);
   const recent = events.filter((e) => !isQuietEvent(e) && !isQuietQuestEvent(e)).slice(-6).reverse();
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
+  const describeEvent = (id: string) => {
+    const event = byId.get(id);
+    return event ? eventLabel(event, habits, items, quests) : 'Registro';
+  };
 
   function signOut() {
     const leave = () => {
@@ -193,23 +198,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
         </Pressable>
       ))}
 
-      <Text style={styles.section}>ATRIBUTOS</Text>
-      {ATTRIBUTES.map((a) => {
-        const attr = sheet.attributes[a];
-        const span = attr.xpIntoLevel + attr.xpToNext;
-        const pct = span === 0 ? 100 : Math.round((attr.xpIntoLevel / span) * 100);
-        return (
-          <View key={a} style={styles.attribute}>
-            <View style={styles.row}>
-              <Text style={styles.name}>{LABELS[a]}</Text>
-              <Text style={styles.text}>Nv {attr.level}</Text>
-            </View>
-            <View style={styles.bar}>
-              <View style={[styles.barFill, { width: `${pct}%` }]} />
-            </View>
-          </View>
-        );
-      })}
+      <Attributes sheet={sheet} ledger={ledger} describe={describeEvent} />
 
       <Text style={styles.section}>ÚLTIMOS REGISTROS</Text>
       {recent.length === 0 ? (
@@ -272,11 +261,7 @@ const styles = StyleSheet.create({
   level: { alignItems: 'flex-end' },
   levelNumber: { color: '#e8edf2', fontSize: 44, fontWeight: '700', lineHeight: 48 },
   section: { color: '#8a99a8', fontSize: 12, letterSpacing: 1.5, marginTop: 32, marginBottom: 8 },
-  attribute: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#2a3542' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  name: { color: '#e8edf2', fontSize: 15, fontWeight: '600' },
-  bar: { height: 8, backgroundColor: '#2a3542', borderRadius: 4, overflow: 'hidden', marginTop: 6 },
-  barFill: { height: 8, backgroundColor: '#5fd4a0' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 40 },
   link: { color: '#8a99a8', fontSize: 14, textDecorationLine: 'underline' },
 });

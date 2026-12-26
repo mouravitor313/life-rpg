@@ -1,11 +1,12 @@
-import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core'
+import { type LifeEvent } from '@life-rpg/core'
 import { describeGtdEvent, isQuietEvent, type GtdItem } from '@life-rpg/module-gtd'
 import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos'
 import { describeQuestEvent, isQuietQuestEvent, toggleWeekly, weeklyQuest, type QuestRecord } from '@life-rpg/module-missoes'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { useMemo } from 'react'
+import { Attributes } from './Attributes.tsx'
 import { Gtd } from './Gtd.tsx'
 import { Habits } from './Habits.tsx'
-import { LABELS } from './labels.ts'
 import { Login } from './Login.tsx'
 import { taskSource, tasksIn } from './objectiveSources.ts'
 import { Quests } from './Quests.tsx'
@@ -58,10 +59,15 @@ function Gate({ client }: { client: SupabaseClient }) {
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
   const {
-    events, habits, items, quests, sheet, pending, sync, error,
+    events, habits, items, quests, ledger, sheet, pending, sync, error,
     recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   } = useEvents(client, session.user.id)
   const recent = events.filter((e) => !isQuietEvent(e) && !isQuietQuestEvent(e)).slice(-8).reverse()
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
+  const describeEvent = (id: string) => {
+    const event = byId.get(id)
+    return event ? eventLabel(event, habits, items, quests) : 'Registro'
+  }
 
   async function signOut() {
     if (pending > 0 && !window.confirm(`Há ${pending} registro(s) ainda não enviados. Sair apaga esses registros. Sair mesmo assim?`)) return
@@ -115,26 +121,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
         </div>
       </section>
 
-      <section>
-        <h2>Atributos</h2>
-        <ul className="attributes">
-          {ATTRIBUTES.map((a) => {
-            const attr = sheet.attributes[a]
-            const span = attr.xpIntoLevel + attr.xpToNext
-            const pct = span === 0 ? 100 : Math.round((attr.xpIntoLevel / span) * 100)
-            return (
-              <li key={a}>
-                <span className="name">{LABELS[a]}</span>
-                <span className="lvl">Nv {attr.level}</span>
-                <div className="bar" role="progressbar" aria-label={LABELS[a]} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                  <div style={{ width: `${pct}%` }} />
-                </div>
-                <span className="muted xp">{attr.xpToNext > 0 ? `faltam ${attr.xpToNext} XP` : 'máximo'}</span>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      <Attributes sheet={sheet} ledger={ledger} describe={describeEvent} />
 
       <section>
         <h2>Últimos registros</h2>
