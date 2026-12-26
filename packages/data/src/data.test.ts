@@ -106,6 +106,17 @@ describe('fila de saída', () => {
     expect(outbox.pending().map((e) => e.id)).toEqual([late.id])
   })
 
+  it('um envio pedido durante outro manda o que entrou depois', async () => {
+    const sent: LifeEvent[] = []
+    const outbox = createOutbox(memoryKv(), async (b) => void sent.push(...b))
+    outbox.enqueue(event())
+    const first = outbox.flush()
+    outbox.enqueue(event())
+    await Promise.all([first, outbox.flush()])
+    expect(sent).toHaveLength(2)
+    expect(outbox.pending()).toEqual([])
+  })
+
   it('sobrevive a reinício: a fila vem do armazenamento', async () => {
     const kv = memoryKv()
     createOutbox(kv, async () => { throw new Error('x') }).enqueue(event())
@@ -130,6 +141,15 @@ describe('loja de eventos', () => {
     expect(await store.record(a)).toMatchObject({ sent: 1, error: null })
     expect(rows.has(a.id)).toBe(true)
     expect(store.events().map((e) => e.id)).toEqual([a.id])
+    expect(store.pendingCount()).toBe(0)
+  })
+
+  it('grava vários eventos de uma vez, ou nenhum se um for inválido', async () => {
+    const { remote, rows } = fakeRemote()
+    const store = createEventStore({ remote, kv: memoryKv(), registry, namespace: 'u1' })
+    expect(await store.record(event(), event())).toMatchObject({ sent: 2, pending: 0 })
+    await expect(store.record(event(), { ...event(), type: 'nao.existe' })).rejects.toThrow()
+    expect(rows.size).toBe(2)
     expect(store.pendingCount()).toBe(0)
   })
 

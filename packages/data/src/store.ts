@@ -26,8 +26,8 @@ export interface EventStore {
   /** Eventos conhecidos: cache do servidor mais o que ainda está na fila. */
   events(): LifeEvent[]
   pendingCount(): number
-  /** Valida, grava localmente e tenta enviar. Lança erro se o evento for inválido. */
-  record(event: LifeEvent): Promise<RecordResult>
+  /** Valida, grava localmente e tenta enviar. Se algum evento for inválido, lança erro e não grava nenhum. */
+  record(...events: LifeEvent[]): Promise<RecordResult>
   /** Envia a fila, baixa o estado do servidor e acerta o `xp_ledger` com as regras atuais. */
   sync(): Promise<SyncResult>
   /** Apaga cache e fila locais (ao sair da conta). */
@@ -71,10 +71,13 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
     events: merged,
     pendingCount: () => outbox.pending().length,
 
-    async record(event) {
-      const checked = registry.validate(event)
-      if (!checked.ok) throw new Error(checked.error)
-      outbox.enqueue(checked.event)
+    async record(...input) {
+      const valid = input.map((event) => {
+        const checked = registry.validate(event)
+        if (!checked.ok) throw new Error(checked.error)
+        return checked.event
+      })
+      for (const event of valid) outbox.enqueue(event)
       const queued = outbox.pending()
       const result = await outbox.flush()
       const stillPending = new Set(outbox.pending().map((e) => e.id))

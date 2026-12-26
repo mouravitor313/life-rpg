@@ -38,7 +38,8 @@ export function createOutbox(
   push: (events: LifeEvent[]) => Promise<void>,
   key = 'life-rpg.outbox',
 ): Outbox {
-  let flushing: Promise<FlushResult> | null = null
+  // Um envio por vez. Quem chama durante um envio espera e manda o que entrou depois.
+  let queue: Promise<unknown> = Promise.resolve()
 
   const read = () => readJson<LifeEvent[]>(kv, key, [])
   const write = (events: LifeEvent[]) => kv.setItem(key, JSON.stringify(events))
@@ -66,10 +67,9 @@ export function createOutbox(
     },
     pending: read,
     flush() {
-      flushing ??= run().finally(() => {
-        flushing = null
-      })
-      return flushing
+      const result = queue.then(run)
+      queue = result.catch(() => {})
+      return result
     },
   }
 }
