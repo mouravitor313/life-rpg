@@ -22,6 +22,7 @@ Na raiz, com pnpm:
 - `pnpm typecheck`: tipos em todos os pacotes.
 - `pnpm dev:desktop`: dashboard no navegador, em http://localhost:5173.
 - `pnpm --filter @life-rpg/desktop tauri dev`: dashboard na janela do Tauri.
+- `pnpm build:installer`: gera o instalador do dashboard para Windows em `apps/desktop/src-tauri/target/release/bundle/nsis/` (fora do Git). Instala por usuário, sem administrador. Exige `apps/desktop/.env.local` só com a URL e a chave publicável do Supabase; sem isso, ou com outra variável `VITE_`, o comando falha.
 - `pnpm --filter @life-rpg/mobile export:android`: empacota o JavaScript do Android (não exige JDK).
 - `pnpm --filter @life-rpg/mobile android`: gera e instala o APK (exige JDK 17, Android SDK e celular conectado).
 - Em `apps/mobile/android`, `.\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a"`: gera só o APK, em `app/build/outputs/apk/release/`. Se a pasta não existir, ou se `app.json` ou os pacotes nativos mudaram, antes rode `npx expo prebuild --platform android` em `apps/mobile`.
