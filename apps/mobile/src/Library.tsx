@@ -4,6 +4,8 @@ import {
   checkPdf,
   deletePdf,
   describeLibraryEvent,
+  displayTitle,
+  extractionState,
   fileLost,
   FileNotFoundError,
   isFileMissing,
@@ -14,17 +16,21 @@ import {
   PDF_HEAD_BYTES,
   pdfUrl,
   removeItem,
+  requestExtraction,
   sendPdf,
   TITLE_MAX,
   titleFromFile,
+  type Extraction,
+  type ExtractionState,
   type ItemKind,
   type LibraryChange,
   type LibraryItem,
+  type LocalFailure,
 } from '@life-rpg/module-estudos';
 import { randomUUID } from 'expo-crypto';
 import { getDocumentAsync } from 'expo-document-picker';
 import { File, FileMode, UploadType } from 'expo-file-system';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ModuleScreen } from './screens';
 import { supabase } from './supabase';
@@ -74,10 +80,12 @@ function discard(file: File | undefined) {
 
 interface Props {
   items: readonly LibraryItem[];
+  extractions: readonly Extraction[];
   onChange(change: LibraryChange): Promise<void>;
+  onSync(): Promise<void>;
 }
 
-export function Library({ items, onChange }: Props) {
+export function Library({ items, extractions, onChange, onSync }: Props) {
   const [adding, setAdding] = useState(false);
   const [shown, setShown] = useState(PAGE);
   /** O que está em andamento em cada material: "Enviando…", "Excluindo…". */
@@ -85,7 +93,18 @@ export function Library({ items, onChange }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   /** Arquivos cujo envio falhou, para tentar de novo sem escolher outra vez. Somem ao fechar o app. */
   const files = useRef(new Map<string, File>());
+  /** Extrações pedidas neste aparelho: a tentativa em andamento ou a falha que só ele viu. */
+  const [attempts, setAttempts] = useState<Record<string, LocalFailure | 'running'>>({});
   const list = listLibrary(items);
+  const results = new Map(extractions.map((e) => [e.id, e]));
+
+  const waiting = list.some((i) => extractionState(i, results.get(i.id), new Date()).kind === 'processing');
+  useEffect(() => {
+    // Extração pedida em outro aparelho, ou antes de fechar o app: confere até terminar ou vencer o prazo.
+    if (!waiting) return;
+    const timer = setInterval(() => void onSync(), 20_000);
+    return () => clearInterval(timer);
+  }, [waiting, onSync]);
 
   async function run(item: LibraryItem, label: string, action: () => Promise<void>) {
     setBusy((b) => ({ ...b, [item.id]: label }));
@@ -98,6 +117,21 @@ export function Library({ items, onChange }: Props) {
     setBusy(({ [item.id]: _, ...rest }) => rest);
   }
 
+  /** Só depois de o material estar no servidor. Uma falha aqui nunca mexe nele. */
+  async function extract(item: LibraryItem) {
+    if (item.kind === 'video') return;
+    const attemptId = randomUUID();
+    setAttempts((all) => ({ ...all, [item.id]: 'running' }));
+    let failure: LocalFailure | null = null;
+    try {
+      await requestExtraction(supabase!, item.id, attemptId);
+    } catch (e) {
+      failure = { attemptId, message: messageOf(e) };
+    }
+    await onSync();
+    setAttempts(({ [item.id]: _, ...rest }) => (failure ? { ...rest, [item.id]: failure } : rest));
+  }
+
   const send = (item: LibraryItem, file: File) =>
     run(item, 'Enviando o arquivo… Mantenha o app aberto.', async () => {
       await checkFile(file);
@@ -105,7 +139,7 @@ export function Library({ items, onChange }: Props) {
       const change = await sendPdf(supabase!, item, file.size, putFile(file));
       files.current.delete(item.id);
       discard(file);
-      void onChange(change);
+      void onChange(change).then(() => extract(change.item));
     });
 
   const pickAndSend = async (item: LibraryItem) => {
@@ -150,7 +184,7 @@ export function Library({ items, onChange }: Props) {
     <View>
       <Text style={styles.section}>BIBLIOTECA</Text>
       {adding ? (
-        <ItemForm onChange={onChange} onSend={send} onClose={() => setAdding(false)} />
+        <ItemForm onChange={onChange} onSend={send} onLink={extract} onClose={() => setAdding(false)} />
       ) : (
         <Pressable style={styles.secondary} onPress={() => setAdding(true)} accessibilityRole="button">
           <Text style={styles.secondaryText}>Guardar material</Text>
@@ -162,9 +196,12 @@ export function Library({ items, onChange }: Props) {
         const doing = busy[item.id];
         const missing = isFileMissing(item);
         const kept = files.current.get(item.id);
+        const extraction = results.get(item.id);
+        const title = displayTitle(item, extraction);
+        const attempt = attempts[item.id];
         return (
           <View key={item.id} style={styles.item}>
-            <Text style={styles.name}>{item.title}</Text>
+            <Text style={styles.name}>{title}</Text>
             <Text style={styles.muted}>{itemDetail(item)}</Text>
             {missing && !doing && (
               <Text style={styles.late}>Arquivo não enviado: este PDF ainda não está no servidor.</Text>
@@ -186,6 +223,14 @@ export function Library({ items, onChange }: Props) {
                 <Action label="Excluir" title={item.title} onPress={() => remove(item)} />
               </View>
             )}
+            {!missing && (
+              <Chapters
+                title={title}
+                running={attempt === 'running'}
+                state={extractionState(item, extraction, new Date(), attempt === 'running' ? undefined : attempt)}
+                onExtract={() => void extract(item)}
+              />
+            )}
           </View>
         );
       })}
@@ -206,13 +251,61 @@ function Action({ label, title, onPress }: { label: string; title: string; onPre
   );
 }
 
+interface ChaptersProps {
+  title: string;
+  running: boolean;
+  state: ExtractionState;
+  onExtract(): void;
+}
+
+/** Estado da extração e capítulos encontrados. */
+function Chapters({ title, running, state, onExtract }: ChaptersProps) {
+  const [open, setOpen] = useState(false);
+  if (running || state.kind === 'processing') {
+    return (
+      <Text style={styles.muted} accessibilityLiveRegion="polite">
+        Extraindo título, capítulos e texto…
+      </Text>
+    );
+  }
+  if (state.kind === 'ready') {
+    return (
+      <View style={styles.extraction}>
+        <Text style={styles.muted}>{state.message}</Text>
+        {state.chapters.length > 0 && (
+          <Action label={open ? 'Esconder capítulos' : 'Ver capítulos'} title={title} onPress={() => setOpen(!open)} />
+        )}
+        {open &&
+          state.chapters.map((chapter, i) => (
+            <View key={i} style={[styles.chapter, { paddingLeft: (chapter.level - 1) * 16 }]}>
+              <Text style={styles.chapterTitle}>{chapter.title}</Text>
+              {chapter.page !== null && <Text style={styles.muted}>p. {chapter.page}</Text>}
+            </View>
+          ))}
+      </View>
+    );
+  }
+  const failed = state.kind === 'failed';
+  return (
+    <View style={styles.extraction}>
+      <Text style={failed ? styles.late : styles.muted} accessibilityLiveRegion="polite">
+        {state.message}
+      </Text>
+      {state.kind !== 'unsupported' && (
+        <Action label={failed ? 'Tentar extrair de novo' : 'Extrair capítulos'} title={title} onPress={onExtract} />
+      )}
+    </View>
+  );
+}
+
 interface FormProps {
+  onLink(item: LibraryItem): Promise<void>;
   onChange(change: LibraryChange): Promise<void>;
   onSend(item: LibraryItem, file: File): Promise<void>;
   onClose(): void;
 }
 
-function ItemForm({ onChange, onSend, onClose }: FormProps) {
+function ItemForm({ onChange, onLink, onSend, onClose }: FormProps) {
   // O id nasce com o formulário: tocar duas vezes em "Guardar" grava o mesmo material.
   const [id] = useState(() => randomUUID());
   const [kind, setKind] = useState<ItemKind>('pdf');
@@ -244,7 +337,8 @@ function ItemForm({ onChange, onSend, onClose }: FormProps) {
         void onChange(change);
         void onSend(change.item, picked.file);
       } else {
-        void onChange(addLink({ kind, title, url }, id, new Date()));
+        const change = addLink({ kind, title, url }, id, new Date());
+        void onChange(change).then(() => onLink(change.item));
         discard(picked?.file);
       }
       onClose();
@@ -334,6 +428,9 @@ const styles = StyleSheet.create({
   link: { color: '#8a99a8', fontSize: 14, textDecorationLine: 'underline' },
   item: { paddingVertical: 12, gap: 4, borderBottomWidth: 1, borderBottomColor: '#2a3542' },
   name: { color: '#e8edf2', fontSize: 16, fontWeight: '600' },
+  extraction: { gap: 8, marginTop: 4, alignItems: 'flex-start' },
+  chapter: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignSelf: 'stretch' },
+  chapterTitle: { color: '#e8edf2', fontSize: 14, flex: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 24, marginTop: 8 },
   more: { marginTop: 18, alignSelf: 'flex-start' },
   panel: { backgroundColor: '#182028', borderColor: '#2a3542', borderWidth: 1, borderRadius: 10, padding: 16, marginTop: 16 },
@@ -363,6 +460,11 @@ const styles = StyleSheet.create({
 export const libraryScreen: ModuleScreen = {
   describe: (event, { library }) => describeLibraryEvent(event, library),
   Section: ({ life }) => (
-    <Library items={life.data.library} onChange={({ item, events }) => life.commit('library', item, events)} />
+    <Library
+      items={life.data.library}
+      extractions={life.data.extractions}
+      onChange={({ item, events }) => life.commit('library', item, events)}
+      onSync={life.syncNow}
+    />
   ),
 };

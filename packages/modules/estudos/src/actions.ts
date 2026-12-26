@@ -19,10 +19,13 @@ const blank = (id: string, now: Date) => {
   return { id, url: null, fileSize: null, fileUploadedAt: null, deletedAt: null, createdAt: iso, updatedAt: iso }
 }
 
+/** Título de um link guardado sem título: o próprio endereço. */
+export const titleFromUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').slice(0, TITLE_MAX).trim() || 'Link'
+
 /** Guarda um artigo ou vídeo. Sem título, usa o endereço do link. */
 export function addLink(draft: { kind: LinkKind; title: string; url: string }, id: string, now: Date): LibraryChange {
   const url = draft.url.trim()
-  const title = draft.title.trim() || url.replace(/^https?:\/\/(www\.)?/i, '').slice(0, TITLE_MAX) || 'Link'
+  const title = draft.title.trim() || titleFromUrl(url)
   const item = parse({ ...blank(id, now), kind: draft.kind, title, url })
   return { item, events: [addedEvent(item)] }
 }

@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - packages/modules/*
+  - supabase
 minimumReleaseAgeExclude:
   - vite@8.4.6
 # Caminhos curtos: com o layout isolado do pnpm, o build nativo do Android passa

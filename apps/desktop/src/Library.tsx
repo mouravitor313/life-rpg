@@ -1,9 +1,10 @@
 import {
-  addLink, addPdf, checkPdf, deletePdf, describeLibraryEvent, fileLost, FileNotFoundError, isFileMissing, ITEM_KIND_LABELS,
-  ITEM_KINDS, itemDetail, listLibrary, PDF_HEAD_BYTES, pdfUrl, removeItem, sendPdf, TITLE_MAX, titleFromFile,
-  type ItemKind, type LibraryChange, type LibraryItem,
+  addLink, addPdf, checkPdf, deletePdf, describeLibraryEvent, displayTitle, extractionState, fileLost, FileNotFoundError,
+  isFileMissing, ITEM_KIND_LABELS, ITEM_KINDS, itemDetail, listLibrary, PDF_HEAD_BYTES, pdfUrl, removeItem,
+  requestExtraction, sendPdf, TITLE_MAX, titleFromFile,
+  type Extraction, type ExtractionState, type ItemKind, type LibraryChange, type LibraryItem, type LocalFailure,
 } from '@life-rpg/module-estudos'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { openUrl } from './openUrl.ts'
 import type { ModuleScreen } from './screens.ts'
 import { supabase } from './supabase.ts'
@@ -20,10 +21,12 @@ const putFile = (file: File) => async (url: string) =>
 
 interface Props {
   items: readonly LibraryItem[]
+  extractions: readonly Extraction[]
   onChange(change: LibraryChange): Promise<void>
+  onSync(): Promise<void>
 }
 
-export function Library({ items, onChange }: Props) {
+export function Library({ items, extractions, onChange, onSync }: Props) {
   const [adding, setAdding] = useState(false)
   const [shown, setShown] = useState(PAGE)
   /** O que está em andamento em cada material: "Enviando…", "Excluindo…". */
@@ -31,7 +34,18 @@ export function Library({ items, onChange }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   /** Arquivos cujo envio falhou, para tentar de novo sem escolher outra vez. Somem ao fechar o app. */
   const files = useRef(new Map<string, File>())
+  /** Extrações pedidas neste aparelho: a tentativa em andamento ou a falha que só ele viu. */
+  const [attempts, setAttempts] = useState<Record<string, LocalFailure | 'running'>>({})
   const list = listLibrary(items)
+  const results = new Map(extractions.map((e) => [e.id, e]))
+
+  const waiting = list.some((i) => extractionState(i, results.get(i.id), new Date()).kind === 'processing')
+  useEffect(() => {
+    // Extração pedida em outro aparelho, ou antes de fechar o app: confere até terminar ou vencer o prazo.
+    if (!waiting) return
+    const timer = setInterval(() => void onSync(), 20_000)
+    return () => clearInterval(timer)
+  }, [waiting, onSync])
 
   async function run(item: LibraryItem, label: string, action: () => Promise<void>) {
     setBusy((b) => ({ ...b, [item.id]: label }))
@@ -44,13 +58,28 @@ export function Library({ items, onChange }: Props) {
     setBusy(({ [item.id]: _, ...rest }) => rest)
   }
 
+  /** Só depois de o material estar no servidor. Uma falha aqui nunca mexe nele. */
+  async function extract(item: LibraryItem) {
+    if (item.kind === 'video') return
+    const attemptId = crypto.randomUUID()
+    setAttempts((all) => ({ ...all, [item.id]: 'running' }))
+    let failure: LocalFailure | null = null
+    try {
+      await requestExtraction(supabase!, item.id, attemptId)
+    } catch (e) {
+      failure = { attemptId, message: messageOf(e) }
+    }
+    await onSync()
+    setAttempts(({ [item.id]: _, ...rest }) => (failure ? { ...rest, [item.id]: failure } : rest))
+  }
+
   const send = (item: LibraryItem, file: File) =>
     run(item, 'Enviando o arquivo…', async () => {
       await checkFile(file)
       files.current.set(item.id, file)
       const change = await sendPdf(supabase!, item, file.size, putFile(file))
       files.current.delete(item.id)
-      void onChange(change)
+      void onChange(change).then(() => extract(change.item))
     })
 
   const open = (item: LibraryItem) =>
@@ -77,7 +106,7 @@ export function Library({ items, onChange }: Props) {
     <section>
       <h2>Biblioteca</h2>
       {adding ? (
-        <ItemForm onChange={onChange} onSend={send} onClose={() => setAdding(false)} />
+        <ItemForm onChange={onChange} onSend={send} onLink={extract} onClose={() => setAdding(false)} />
       ) : (
         <div className="actions">
           <button onClick={() => setAdding(true)}>Guardar material</button>
@@ -90,19 +119,22 @@ export function Library({ items, onChange }: Props) {
           const doing = busy[item.id]
           const missing = isFileMissing(item)
           const kept = files.current.get(item.id)
+          const extraction = results.get(item.id)
+          const title = displayTitle(item, extraction)
+          const attempt = attempts[item.id]
           return (
             <li key={item.id}>
               <div className="material">
                 <div>
-                  <span className="name">{item.title}</span>
+                  <span className="name">{title}</span>
                   <p className="muted">{itemDetail(item)}</p>
                 </div>
                 {!missing && (
-                  <button className="link" disabled={doing !== undefined} aria-label={`Abrir ${item.title}`} onClick={() => void open(item)}>
+                  <button className="link" disabled={doing !== undefined} aria-label={`Abrir ${title}`} onClick={() => void open(item)}>
                     Abrir
                   </button>
                 )}
-                <button className="link" disabled={doing !== undefined} aria-label={`Excluir ${item.title}`} onClick={() => remove(item)}>
+                <button className="link" disabled={doing !== undefined} aria-label={`Excluir ${title}`} onClick={() => remove(item)}>
                   Excluir
                 </button>
               </div>
@@ -127,6 +159,14 @@ export function Library({ items, onChange }: Props) {
                 </div>
               )}
               {errors[item.id] && <p className="error" role="alert">{errors[item.id]}</p>}
+              {!missing && (
+                <Chapters
+                  title={title}
+                  running={attempt === 'running'}
+                  state={extractionState(item, extraction, new Date(), attempt === 'running' ? undefined : attempt)}
+                  onExtract={() => void extract(item)}
+                />
+              )}
             </li>
           )
         })}
@@ -140,13 +180,59 @@ export function Library({ items, onChange }: Props) {
   )
 }
 
+interface ChaptersProps {
+  title: string
+  running: boolean
+  state: ExtractionState
+  onExtract(): void
+}
+
+/** Estado da extração e capítulos. Os títulos vêm do material: só entram como texto, nunca como HTML. */
+function Chapters({ title, running, state, onExtract }: ChaptersProps) {
+  if (running || state.kind === 'processing') {
+    return <p className="extraction muted" role="status">Extraindo título, capítulos e texto…</p>
+  }
+  if (state.kind === 'ready') {
+    return (
+      <div className="extraction">
+        <p className="muted">{state.message}</p>
+        {state.chapters.length > 0 && (
+          <details>
+            <summary aria-label={`Ver capítulos de ${title}`}>Ver capítulos</summary>
+            <ol>
+              {state.chapters.map((chapter, i) => (
+                <li key={i} style={{ paddingLeft: (chapter.level - 1) * 16 }}>
+                  <span>{chapter.title}</span>
+                  {chapter.page !== null && <span className="muted">p. {chapter.page}</span>}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+      </div>
+    )
+  }
+  const failed = state.kind === 'failed'
+  return (
+    <div className="extraction">
+      <p className={failed ? 'late' : 'muted'} role={failed ? 'alert' : undefined}>{state.message}</p>
+      {state.kind !== 'unsupported' && (
+        <button className="link" aria-label={`${failed ? 'Tentar de novo a extração de' : 'Extrair capítulos de'} ${title}`} onClick={onExtract}>
+          {failed ? 'Tentar de novo' : 'Extrair capítulos'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 interface FormProps {
   onChange(change: LibraryChange): Promise<void>
+  onLink(item: LibraryItem): Promise<void>
   onSend(item: LibraryItem, file: File): Promise<void>
   onClose(): void
 }
 
-function ItemForm({ onChange, onSend, onClose }: FormProps) {
+function ItemForm({ onChange, onLink, onSend, onClose }: FormProps) {
   // O id nasce com o formulário: enviar duas vezes grava o mesmo material.
   const [id] = useState(() => crypto.randomUUID())
   const [kind, setKind] = useState<ItemKind>('pdf')
@@ -166,7 +252,8 @@ function ItemForm({ onChange, onSend, onClose }: FormProps) {
         void onChange(change)
         void onSend(change.item, file)
       } else {
-        void onChange(addLink({ kind, title, url }, id, new Date()))
+        const change = addLink({ kind, title, url }, id, new Date())
+        void onChange(change).then(() => onLink(change.item))
       }
       onClose()
     } catch (failure) {
@@ -215,5 +302,12 @@ function ItemForm({ onChange, onSend, onClose }: FormProps) {
 
 export const libraryScreen: ModuleScreen = {
   describe: (event, { library }) => describeLibraryEvent(event, library),
-  Section: ({ life }) => <Library items={life.data.library} onChange={({ item, events }) => life.commit('library', item, events)} />,
+  Section: ({ life }) => (
+    <Library
+      items={life.data.library}
+      extractions={life.data.extractions}
+      onChange={({ item, events }) => life.commit('library', item, events)}
+      onSync={life.syncNow}
+    />
+  ),
 }

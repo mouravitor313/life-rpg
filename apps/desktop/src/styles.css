@@ -119,3 +119,9 @@ button.link:disabled { text-decoration: none; opacity: 0.4; }
 .missing label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .missing input { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; cursor: pointer; }
 .material > :last-child { grid-column: 3; }
+.extraction { margin: 8px 0 0; font-size: 13px; }
+.extraction p { margin: 0 0 6px; }
+.extraction summary { cursor: pointer; color: var(--muted); }
+.extraction ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.extraction li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; overflow-wrap: anywhere; }
+.extraction li .muted { white-space: nowrap; font-variant-numeric: tabular-nums; }

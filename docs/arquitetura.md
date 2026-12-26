@@ -180,6 +180,14 @@ Contratos e motivos no [ADR](corpo/05-adr-contratos-e-vigor.md). O que já exist
 - O evento `library.item.added` leva **só o id do material** e tem esse mesmo id. No PDF, ele só sai depois da confirmação do envio. Guardar material não rende XP: Mente vem de estudar.
 - Excluir apaga o arquivo, o que exige internet, preenche `deleted_at` e registra `library.item.removed`, que desfaz a entrada.
 - Limite conhecido: material excluído num aparelho durante o envio em outro pode voltar à lista.
+- **Extração:** a Edge Function `ingest` lê o PDF ou o artigo e grava título, capítulos e texto em `estudos_extractions`, linha com o mesmo id do material. Ela nunca escreve em `estudos_items` nem no arquivo: falha na extração não alcança o material. Vídeo não é extraído.
+- A função age com o token do usuário, então valem o RLS e as políticas do bucket. Não usa a chave secreta.
+- Capítulos são uma lista em ordem de leitura, `{ title, level, page }`: `level` 1 é capítulo e 2 em diante, seção dentro dele; `page` começa em 1 e é nula em artigo ou se o PDF não informa. Vêm do sumário embutido no PDF ou dos subtítulos (h1 a h3) da página; sem isso, a lista fica vazia.
+- O texto fica só no banco (`content`, até 1 milhão de caracteres); os apps não o baixam. É conteúdo de terceiros: exiba sempre como texto puro, nunca como HTML.
+- Estados: `processing`, `ready` e `error`, este com `error_code`. `processing` há mais de 3 minutos é extração interrompida, e a tela oferece "Tentar de novo". Cada pedido leva um `attempt_id`, e só a tentativa mais recente grava.
+- **Limites do plano grátis:** 256 MB e 2 s de CPU. Um PDF de 50 MB cabe na memória, mas o texto de um livro longo não cabe na CPU. Por isso os capítulos são gravados primeiro e o texto para depois de 1 s de leitura, com aviso na tela da última página lida. PDF que passe do limite já na abertura termina como interrompido.
+- **Links:** só HTTP e HTTPS nas portas padrão, até 10 MB, 20 s e 5 redirecionamentos. A cada salto, a função resolve o nome, recusa se houver endereço que não seja público e conecta no próprio endereço conferido. Link que leva a um PDF é lido como PDF.
+- Excluir o material apaga o que foi extraído dele, por gatilho no banco.
 
 ## Módulos previstos
 

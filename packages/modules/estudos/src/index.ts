@@ -1,4 +1,5 @@
 export * from './actions.ts'
+export * from './extraction.ts'
 export * from './files.ts'
 export * from './item.ts'
 export * from './manifest.ts'
