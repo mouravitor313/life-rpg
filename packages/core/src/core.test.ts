@@ -9,6 +9,7 @@ import {
   questProgress,
   scoreEvents,
   xpForLevel,
+  xpHistory,
   type LifeEvent,
   type Quest,
 } from './index.ts'
@@ -43,6 +44,33 @@ function event(type: string, module: string, occurredAt: string, payload: Record
   const id = `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`
   return { id, module, type, occurredAt, payload, source: 'manual' }
 }
+
+describe('histórico de XP', () => {
+  const check = (at: string, difficulty: number) => event('habit.checked', 'habitos', at, { habitId: 'ler', difficulty })
+
+  it('agrupa por dia local, do mais recente para o mais antigo, só com o atributo pedido', () => {
+    const first = check('2026-12-24T12:00:00Z', 1)
+    const night = check('2026-12-25T02:00:00Z', 2) // ainda dia 24 em São Paulo
+    const next = check('2026-12-25T12:00:00Z', 3)
+    const workout = event('workout.completed', 'corpo', '2026-12-25T13:00:00Z', { minutes: 30 })
+    const history = xpHistory(scoreEvents([next, workout, first, night], registry), 'disciplina')
+    expect(history.map((d) => [d.day, d.total, d.entries.map((e) => e.eventId)])).toEqual([
+      ['2026-12-25', 30, [next.id]],
+      ['2026-12-24', 30, [night.id, first.id]],
+    ])
+  })
+
+  it('soma o mesmo XP que a ficha, mesmo com teto diário', () => {
+    const ledger = scoreEvents([check('2026-12-24T12:00:00Z', 4), check('2026-12-24T13:00:00Z', 4)], registry)
+    const total = xpHistory(ledger, 'disciplina').reduce((sum, d) => sum + d.total, 0)
+    expect(total).toBe(50)
+    expect(total).toBe(buildSheet(ledger).attributes.disciplina.totalXp)
+  })
+
+  it('fica vazio para atributo sem XP', () => {
+    expect(xpHistory([], 'cultura')).toEqual([])
+  })
+})
 
 describe('registro de módulos', () => {
   it('aceita evento válido e recusa payload inválido', () => {

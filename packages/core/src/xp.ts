@@ -75,6 +75,38 @@ export function scoreEvents(
   return ledger
 }
 
+export interface XpDay {
+  /** Dia local, AAAA-MM-DD. */
+  day: string
+  total: number
+  /** Do mais recente para o mais antigo. */
+  entries: XpEntry[]
+}
+
+/** Lançamentos de um atributo agrupados por dia local, do mais recente para o mais antigo. */
+export function xpHistory(
+  ledger: readonly XpEntry[],
+  attribute: Attribute,
+  options: ScoreOptions = {},
+): XpDay[] {
+  const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE
+  const entries = ledger
+    .filter((e) => e.attribute === attribute)
+    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+  const days: XpDay[] = []
+  for (const entry of entries) {
+    const day = localDay(entry.occurredAt, timeZone)
+    let last = days.at(-1)
+    if (last?.day !== day) {
+      last = { day, total: 0, entries: [] }
+      days.push(last)
+    }
+    last.total += entry.amount
+    last.entries.push(entry)
+  }
+  return days
+}
+
 export interface CharacterSheet {
   attributes: Record<Attribute, LevelProgress & { totalXp: number }>
   totalXp: number
