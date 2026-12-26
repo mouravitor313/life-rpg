@@ -100,6 +100,15 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .expense .name { font-weight: 600; overflow-wrap: anywhere; }
 .expense .muted { margin: 2px 0 0; }
 .expense .amount { font-variant-numeric: tabular-nums; }
+.budget > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.budget .line { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+.budget .name { font-weight: 600; overflow-wrap: anywhere; }
+.budget .muted { margin: 0; font-variant-numeric: tabular-nums; }
+.budget .bar + p { margin: 8px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bar.over div { background: #e0a84a; }
+.month { display: flex; align-items: center; gap: 14px; }
+.month strong { min-width: 160px; text-align: center; }
+button.link:disabled { text-decoration: none; opacity: 0.4; }
 .library { margin-top: 12px; }
 .library > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .material { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; }

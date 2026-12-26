@@ -1,10 +1,11 @@
 import {
-  ACCOUNT_MAX, activeAccounts, CATEGORIES, categoryLabel, describeExpenseEvent, DESCRIPTION_MAX, draftOfExpense,
-  emptyExpense, formatCents, listExpenses, monthTotal, removeExpense, renameAccount, saveExpense, setAccountArchived,
+  ACCOUNT_MAX, activeAccounts, CATEGORIES, categoryLabel, describeBudgetEvent, describeExpenseEvent, DESCRIPTION_MAX,
+  draftOfExpense, emptyExpense, formatCents, listExpenses, monthTotal, removeExpense, renameAccount, saveExpense, setAccountArchived,
   showDay, today,
   type Account, type Expense, type ExpenseChange, type ExpenseDraft,
 } from '@life-rpg/module-financas'
 import { useState, type FormEvent } from 'react'
+import { Budget } from './Budget.tsx'
 import type { ModuleScreen } from './screens.ts'
 import type { LifeRpg } from './useLifeRpg.ts'
 
@@ -237,13 +238,16 @@ const applyExpense = ({ commit, save }: LifeRpg) => async ({ account, expense, e
 }
 
 export const expensesScreen: ModuleScreen = {
-  describe: (event, { expenses }) => describeExpenseEvent(event, expenses),
+  describe: (event, { expenses }) => describeExpenseEvent(event, expenses) ?? describeBudgetEvent(event),
   Section: ({ life }) => (
-    <Expenses
-      expenses={life.data.expenses}
-      accounts={life.data.accounts}
-      onChange={applyExpense(life)}
-      onSaveAccount={(account) => life.save('accounts', account)}
-    />
+    <>
+      <Expenses
+        expenses={life.data.expenses}
+        accounts={life.data.accounts}
+        onChange={applyExpense(life)}
+        onSaveAccount={(account) => life.save('accounts', account)}
+      />
+      <Budget life={life} />
+    </>
   ),
 }
