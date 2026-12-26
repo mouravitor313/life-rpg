@@ -12,7 +12,7 @@ Fase 0 em andamento. Stack decidida em 24/12/2026: Expo + Tauri + Supabase.
 
 Pronto: monorepo, núcleo (eventos, motor de XP, missões) com testes, projeto no Supabase com a migration do núcleo aplicada, e os dois apps com login, registro de eventos reais, cache local e fila de envio para quando não há rede.
 
-Falta na Fase 0: testar o login com a conta real, instalar JDK e Android SDK para gerar o APK, e o backup semanal. Detalhes em [docs/roadmap.md](docs/roadmap.md).
+Falta na Fase 0: guardar a sessão no cofre do sistema, gravar o `xp_ledger` no banco, gerar o instalador do desktop e o backup semanal. Detalhes em [docs/roadmap.md](docs/roadmap.md).
 
 ## Como rodar
 

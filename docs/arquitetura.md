@@ -155,4 +155,4 @@ Aceitar ou não esse risco é decisão sua (ver abaixo).
 - `expo-widgets` no Android é recente (SDK 58); o widget fica para o fim do roadmap.
 - `react-native-health-connect` 6 exige React Native 0.89 (SDK 59, ainda em beta); fixar a linha 5.x.
 - Plano grátis do Supabase pausa o projeto após 1 semana sem atividade. O coletor deve mantê-lo ativo, mas isso não foi confirmado.
-- JDK e Android SDK ainda não estão instalados nesta máquina.
+- O build nativo do Android no Windows esbarra no limite de 260 caracteres por caminho. Por isso o pnpm usa `nodeLinker: hoisted` e o SDK fica em `C:\Android\Sdk`.

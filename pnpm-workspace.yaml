@@ -4,3 +4,6 @@ packages:
   - packages/modules/*
 minimumReleaseAgeExclude:
   - vite@8.4.6
+# Caminhos curtos: com o layout isolado do pnpm, o build nativo do Android passa
+# do limite de 260 caracteres do Windows e o ninja falha.
+nodeLinker: hoisted
