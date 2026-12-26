@@ -196,6 +196,9 @@ importers:
       '@life-rpg/module-demo':
         specifier: workspace:*
         version: link:../../packages/modules/demo
+      '@life-rpg/module-gtd':
+        specifier: workspace:*
+        version: link:../../packages/modules/gtd
       '@life-rpg/module-habitos':
         specifier: workspace:*
         version: link:../../packages/modules/habitos
@@ -239,6 +242,9 @@ importers:
       '@life-rpg/module-demo':
         specifier: workspace:*
         version: link:../../packages/modules/demo
+      '@life-rpg/module-gtd':
+        specifier: workspace:*
+        version: link:../../packages/modules/gtd
       '@life-rpg/module-habitos':
         specifier: workspace:*
         version: link:../../packages/modules/habitos
@@ -254,6 +260,9 @@ importers:
       expo-notifications:
         specifier: ~58.1.12
         version: 58.1.12(expo@58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
+      expo-sharing:
+        specifier: ~58.0.25
+        version: 58.0.25(expo@58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
       expo-sqlite:
         specifier: ~58.0.20
         version: 58.0.20(expo@58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -318,6 +327,22 @@ importers:
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
+
+  packages/modules/gtd:
+    dependencies:
+      '@life-rpg/core':
+        specifier: workspace:*
+        version: link:../../core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
 
   packages/modules/habitos:
     dependencies:
@@ -1902,6 +1927,13 @@ packages:
   expo-server@58.1.2:
     resolution: {integrity: sha512-scpiqNAaRtWYfLIgRPECPg5qsclbLZrdGyVCZH7yFZPZBA1jEwxswyOqo6cNUlr0kfjL/4RpENldrvxYqvrJIg==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
+
+  expo-sharing@58.0.25:
+    resolution: {integrity: sha512-Sn1VZC/4ppEXiCeA4TLdDgB34OY6OBmMat+mh1nqEiUdnNnsFkdjIfcT25zjoY2OmVb6t5tuSuPJi0QvPdiKfg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
 
   expo-sqlite@58.0.20:
     resolution: {integrity: sha512-78ERmsx81Ckxk+RWbjQp/01u0zdeFMZwwvOjDzcRZL3qp4kksD5cYMUzxk1czZZtiPo7e8NEfrl7weLNpwqvLQ==}
@@ -4696,6 +4728,18 @@ snapshots:
       - typescript
 
   expo-server@58.1.2: {}
+
+  expo-sharing@58.0.25(expo@58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3):
+    dependencies:
+      '@expo/config-plugins': 58.0.15(supports-color@8.1.1)(typescript@6.0.3)
+      '@expo/config-types': 58.0.3
+      '@expo/plist': 0.10.3
+      expo: 58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
 
   expo-sqlite@58.0.20(expo@58.1.5(@babel/core@7.29.21(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:

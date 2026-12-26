@@ -1,6 +1,8 @@
 import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core'
+import { describeGtdEvent, isQuietEvent, type GtdItem } from '@life-rpg/module-gtd'
 import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { Gtd } from './Gtd.tsx'
 import { Habits } from './Habits.tsx'
 import { LABELS } from './labels.ts'
 import { Login } from './Login.tsx'
@@ -18,11 +20,11 @@ const EVENT_LABELS: Record<string, string> = {
   'demo.habit-checked': 'Hábito feito',
 }
 
-function eventLabel(event: LifeEvent, habits: readonly Habit[]): string {
+function eventLabel(event: LifeEvent, habits: readonly Habit[], items: readonly GtdItem[]): string {
   if (event.type === HABIT_CHECKED) {
     return habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito'
   }
-  return EVENT_LABELS[event.type] ?? event.type
+  return describeGtdEvent(event, items) ?? EVENT_LABELS[event.type] ?? event.type
 }
 
 export function App() {
@@ -47,9 +49,11 @@ function Gate({ client }: { client: SupabaseClient }) {
 }
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
-  const { events, habits, sheet, pending, sync, error, recordDemo, checkHabit, saveHabit, syncNow, clear } =
-    useEvents(client, session.user.id)
-  const recent = events.slice(-8).reverse()
+  const {
+    events, habits, items, sheet, pending, sync, error,
+    recordDemo, checkHabit, saveHabit, applyGtd, recordReview, syncNow, clear,
+  } = useEvents(client, session.user.id)
+  const recent = events.filter((e) => !isQuietEvent(e)).slice(-8).reverse()
 
   async function signOut() {
     if (pending > 0 && !window.confirm(`Há ${pending} registro(s) ainda não enviados. Sair apaga esses registros. Sair mesmo assim?`)) return
@@ -82,6 +86,8 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       {error && <p className="error" role="alert">{error}</p>}
 
       <Habits habits={habits} events={events} onCheck={checkHabit} onSave={saveHabit} />
+
+      <Gtd items={items} events={events} onChange={applyGtd} onReview={recordReview} />
 
       <section>
         <h2>Registrar</h2>
@@ -121,7 +127,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
           <ul className="events">
             {recent.map((e) => (
               <li key={e.id}>
-                <span>{eventLabel(e, habits)}</span>
+                <span>{eventLabel(e, habits, items)}</span>
                 <span className="muted">{new Date(e.occurredAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               </li>
             ))}
