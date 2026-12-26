@@ -1,21 +1,24 @@
 import { buildSheet, effectiveEvents, scoreEvents, type LifeEvent } from '@life-rpg/core'
 import {
+  commitChange,
   createEventStore,
   createSupabaseRemote,
   createSupabaseTable,
-  createTableStore,
+  createTableGroup,
   type EventStore,
-  type FlushResult,
-  type TableStore,
+  type ItemOf,
+  type TableData,
 } from '@life-rpg/data'
-import { gtdTable, reviewEvent, type Change, type GtdItem } from '@life-rpg/module-gtd'
-import { checkEvent, habitsTable, uncheckEvent, type Habit } from '@life-rpg/module-habitos'
-import { questsTable, type QuestChange, type QuestRecord } from '@life-rpg/module-missoes'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { registry } from './modules.config.ts'
+import { registry, tables } from './modules.config.ts'
 
 export type SyncState = 'sincronizando' | 'em dia' | 'offline'
+export type Tables = typeof tables
+/** Itens de cada tabela ligada, pelo nome dado em `modules.config.ts`. */
+export type LifeData = TableData<Tables>
+/** O que toda tela de módulo recebe. */
+export type LifeRpg = ReturnType<typeof useLifeRpg>
 
 export function useSession(client: SupabaseClient) {
   const [session, setSession] = useState<Session | null>(null)
@@ -33,7 +36,7 @@ export function useSession(client: SupabaseClient) {
   return { session, ready }
 }
 
-export function useEvents(client: SupabaseClient, userId: string) {
+export function useLifeRpg(client: SupabaseClient, userId: string) {
   const store: EventStore = useMemo(
     () =>
       createEventStore({
@@ -44,64 +47,37 @@ export function useEvents(client: SupabaseClient, userId: string) {
       }),
     [client, userId],
   )
-  const habitStore: TableStore<Habit> = useMemo(
+  const group = useMemo(
     () =>
-      createTableStore({
-        remote: createSupabaseTable(client, habitsTable),
+      createTableGroup(tables, {
+        remote: (spec) => createSupabaseTable(client, spec),
         kv: window.localStorage,
         namespace: userId,
-        table: habitsTable.table,
-      }),
-    [client, userId],
-  )
-  const gtdStore: TableStore<GtdItem> = useMemo(
-    () =>
-      createTableStore({
-        remote: createSupabaseTable(client, gtdTable),
-        kv: window.localStorage,
-        namespace: userId,
-        table: gtdTable.table,
-      }),
-    [client, userId],
-  )
-  const questStore: TableStore<QuestRecord> = useMemo(
-    () =>
-      createTableStore({
-        remote: createSupabaseTable(client, questsTable),
-        kv: window.localStorage,
-        namespace: userId,
-        table: questsTable.table,
       }),
     [client, userId],
   )
   const [events, setEvents] = useState<LifeEvent[]>(() => effectiveEvents(store.events()))
-  const [habits, setHabits] = useState<Habit[]>(() => habitStore.items())
-  const [items, setItems] = useState<GtdItem[]>(() => gtdStore.items())
-  const [quests, setQuests] = useState<QuestRecord[]>(() => questStore.items())
-  const countPending = useCallback(
-    () => store.pendingCount() + habitStore.pendingCount() + gtdStore.pendingCount() + questStore.pendingCount(),
-    [store, habitStore, gtdStore, questStore],
-  )
+  const [data, setData] = useState<LifeData>(() => group.items())
+  const countPending = useCallback(() => store.pendingCount() + group.pendingCount(), [store, group])
   const [pending, setPending] = useState(countPending)
   const [sync, setSync] = useState<SyncState>('sincronizando')
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
     setEvents(effectiveEvents(store.events()))
-    setHabits(habitStore.items())
-    setItems(gtdStore.items())
-    setQuests(questStore.items())
+    setData(group.items())
     setPending(countPending())
-  }, [store, habitStore, gtdStore, questStore, countPending])
+  }, [store, group, countPending])
 
   const syncNow = useCallback(async () => {
     setSync('sincronizando')
-    const results = await Promise.all([store.sync(), habitStore.sync(), gtdStore.sync(), questStore.sync()])
+    const [synced, others] = await Promise.all([store.sync(), group.sync()])
+    const results = [synced, ...others]
     const online = results.every((r) => r.online)
     setSync(online ? 'em dia' : 'offline')
     setError(online ? (results.find((r) => r.error !== null)?.error ?? null) : null)
     refresh()
-  }, [store, habitStore, gtdStore, questStore, refresh])
+  }, [store, group, refresh])
 
   useEffect(() => {
     void syncNow()
@@ -128,56 +104,28 @@ export function useEvents(client: SupabaseClient, userId: string) {
     [store, refresh],
   )
 
-  const recordDemo = useCallback(
-    (type: string, payload: Record<string, unknown>) =>
-      record({
-        id: crypto.randomUUID(),
-        module: 'demo',
-        type,
-        occurredAt: new Date().toISOString(),
-        payload,
-        source: 'manual',
-      }),
-    [record],
-  )
+  /** Histórico completo, com os eventos desfeitos; `events` traz só os que valem. */
+  const history = useCallback(() => store.events(), [store])
 
-  const checkHabit = useCallback(
-    (habit: Habit) => record(checkEvent(habit, new Date(), store.events())),
-    [record, store],
-  )
-  const uncheckHabit = useCallback(
-    async (habit: Habit) => {
-      const undo = uncheckEvent(habit, new Date(), store.events())
-      if (undo) await record(undo)
-    },
-    [record, store],
-  )
-
-  const saveHabit = useCallback(
-    async (habit: Habit) => {
-      const saving = habitStore.save(habit)
+  /** Grava só o estado de um módulo, sem eventos. */
+  const save = useCallback(
+    async <K extends keyof Tables>(table: K, item: ItemOf<Tables[K]>) => {
+      const saving = group.save(table, item)
       refresh() // já está gravado neste aparelho; a tela não espera a rede
       const result = await saving
       setSync(result.error === null ? 'em dia' : 'offline')
       refresh()
     },
-    [habitStore, refresh],
+    [group, refresh],
   )
-
-  const recordReview = useCallback(() => record(reviewEvent(new Date())), [record])
 
   /** Grava o estado de um módulo junto com os eventos que a mudança gerou. */
   const commit = useCallback(
-    async (save: () => Promise<FlushResult>, created: LifeEvent[]) => {
-      // Esses eventos têm id derivado do fato: o que já está registrado não vai de novo.
-      const known = new Set(store.events().map((e) => e.id))
-      const fresh = created.filter((e) => !known.has(e.id))
-      // As duas gravações locais acontecem já nestas chamadas; a tela não espera a rede.
-      const saving = save()
-      const recording = fresh.length > 0 ? store.record(...fresh) : null
-      refresh()
+    async <K extends keyof Tables>(table: K, item: ItemOf<Tables[K]>, created: readonly LifeEvent[]) => {
+      const committing = commitChange(store, () => group.save(table, item), created)
+      refresh() // já está gravado neste aparelho; a tela não espera a rede
       try {
-        const [saved, recorded] = await Promise.all([saving, recording])
+        const [saved, recorded] = await committing
         setSync(saved.error === null && (recorded?.error ?? null) === null ? 'em dia' : 'offline')
         setError(recorded?.ledgerError ?? null)
       } catch (e) {
@@ -185,29 +133,15 @@ export function useEvents(client: SupabaseClient, userId: string) {
       }
       refresh()
     },
-    [store, refresh],
-  )
-
-  const applyGtd = useCallback(
-    ({ item, events: created }: Change) => commit(() => gtdStore.save(item), created),
-    [commit, gtdStore],
-  )
-  const applyQuest = useCallback(
-    ({ quest, events: created }: QuestChange) => commit(() => questStore.save(quest), created),
-    [commit, questStore],
+    [store, group, refresh],
   )
 
   const clear = useCallback(() => {
     store.clear()
-    habitStore.clear()
-    gtdStore.clear()
-    questStore.clear()
-  }, [store, habitStore, gtdStore, questStore])
+    group.clear()
+  }, [store, group])
 
   const ledger = useMemo(() => scoreEvents(events, registry), [events])
   const sheet = useMemo(() => buildSheet(ledger), [ledger])
-  return {
-    events, habits, items, quests, ledger, sheet, pending, sync, error,
-    recordDemo, checkHabit, uncheckHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
-  }
+  return { events, data, ledger, sheet, pending, sync, error, history, record, save, commit, syncNow, clear }
 }

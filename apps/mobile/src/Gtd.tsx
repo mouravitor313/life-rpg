@@ -4,12 +4,14 @@ import {
   complete,
   CONTEXT_LABELS,
   CONTEXTS,
+  describeGtdEvent,
   DESTINATIONS,
   discard,
   draftOf,
   EMPTY_ITEM,
   isOpen,
   isOverdue,
+  isQuietEvent,
   isReviewed,
   isStuck,
   LIST_LABELS,
@@ -22,6 +24,7 @@ import {
   reminderParts,
   restore,
   REVIEW_STEPS,
+  reviewEvent,
   saveItem,
   TASK_DIFFICULTIES,
   TITLE_MAX,
@@ -31,10 +34,15 @@ import {
   type ItemDraft,
   type List,
 } from '@life-rpg/module-gtd';
+import { toggleWeekly, weeklyQuest } from '@life-rpg/module-missoes';
 import { randomUUID } from 'expo-crypto';
 import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LABELS } from './labels';
+import { taskSource, tasksIn } from './objectiveSources';
+import { applyQuest } from './Quests';
+import type { ModuleScreen } from './screens';
+import type { LifeRpg } from './useLifeRpg';
 
 const VIEWS = ['inbox', 'next', 'calendar', 'waiting', 'project', 'someday', 'reference'] as const satisfies readonly List[];
 type OpenList = (typeof VIEWS)[number];
@@ -626,3 +634,23 @@ const styles = StyleSheet.create({
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#000000aa' },
   sheet: { backgroundColor: '#182028', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 36 },
 });
+
+export const applyGtd = ({ commit }: LifeRpg) => ({ item, events }: Change) => commit('items', item, events);
+
+export const gtdScreen: ModuleScreen = {
+  describe: (event, { items }) => describeGtdEvent(event, items),
+  isQuiet: isQuietEvent,
+  Section({ life }) {
+    const { items, quests } = life.data;
+    return (
+      <Gtd
+        items={items}
+        events={life.events}
+        priorities={tasksIn(weeklyQuest(quests, new Date()))}
+        onChange={applyGtd(life)}
+        onPriority={(item) => applyQuest(life)(toggleWeekly(taskSource(item), randomUUID(), quests, new Date()))}
+        onReview={() => life.record(reviewEvent(new Date()))}
+      />
+    );
+  },
+};

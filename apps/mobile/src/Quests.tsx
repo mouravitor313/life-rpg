@@ -5,9 +5,11 @@ import {
   closedQuests,
   completeQuest,
   dayOf,
+  describeQuestEvent,
   draftOfQuest,
   emptyObjective,
   emptyQuest,
+  isQuietQuestEvent,
   KIND_LABELS,
   lastDay,
   MANUAL_KINDS,
@@ -33,6 +35,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LABELS } from './labels';
 import { objectiveSources } from './objectiveSources';
+import type { ModuleScreen } from './screens';
+import type { LifeRpg } from './useLifeRpg';
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -431,3 +435,13 @@ const styles = StyleSheet.create({
   secondaryText: { color: '#5fd4a0', fontSize: 16, fontWeight: '600' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
 });
+
+export const applyQuest = ({ commit }: LifeRpg) => ({ quest, events }: QuestChange) => commit('quests', quest, events);
+
+export const questsScreen: ModuleScreen = {
+  describe: (event, { quests }) => describeQuestEvent(event, quests),
+  isQuiet: isQuietQuestEvent,
+  Section: ({ life }) => (
+    <Quests quests={life.data.quests} habits={life.data.habits} events={life.events} onChange={applyQuest(life)} />
+  ),
+};

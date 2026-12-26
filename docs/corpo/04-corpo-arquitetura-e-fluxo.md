@@ -1,5 +1,7 @@
 # Corpo — arquitetura, roadmap e fluxo de tarefas
 
+> Contratos, exclusão e regras de Vigor foram decididos no [ADR](05-adr-contratos-e-vigor.md). Onde houver diferença, ele vence.
+
 ## 1. Decisão arquitetural
 
 O módulo Corpo recebe registros normalizados de fontes independentes. Health Connect é a primeira integração; BLE direto é opcional e depende do modelo. Não exigir OKOK nem BLE para concluir a fase. Manter o motor RPG independente de Android, Bluetooth e SDKs nativos.

@@ -1,12 +1,17 @@
 import { ATTRIBUTES, type Attribute, type LifeEvent } from '@life-rpg/core'
 import {
-  capture, complete, CONTEXT_LABELS, CONTEXTS, DESTINATIONS, discard, draftOf, EMPTY_ITEM, isOpen, isOverdue,
-  isReviewed, isStuck, LIST_LABELS, NOTES_MAX, openActions, openIn, REPEAT_LABELS, REPEATS, restore, REVIEW_STEPS,
-  saveItem, TASK_DIFFICULTIES, TITLE_MAX,
+  capture, complete, CONTEXT_LABELS, CONTEXTS, describeGtdEvent, DESTINATIONS, discard, draftOf, EMPTY_ITEM, isOpen,
+  isOverdue, isQuietEvent, isReviewed, isStuck, LIST_LABELS, NOTES_MAX, openActions, openIn, REPEAT_LABELS, REPEATS,
+  restore, REVIEW_STEPS, reviewEvent, saveItem, TASK_DIFFICULTIES, TITLE_MAX,
   type Change, type Context, type GtdItem, type ItemDraft, type List, type Repeat, type TaskDifficulty,
 } from '@life-rpg/module-gtd'
+import { toggleWeekly, weeklyQuest } from '@life-rpg/module-missoes'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { LABELS } from './labels.ts'
+import { taskSource, tasksIn } from './objectiveSources.ts'
+import { applyQuest } from './Quests.tsx'
+import type { ModuleScreen } from './screens.ts'
+import type { LifeRpg } from './useLifeRpg.ts'
 
 const VIEWS = ['inbox', 'next', 'calendar', 'waiting', 'project', 'someday', 'reference'] as const satisfies readonly List[]
 type View = (typeof VIEWS)[number] | 'review' | 'closed'
@@ -384,4 +389,24 @@ function ItemForm({ item, start = 'next', items, onChange, onClose }: FormProps)
       </div>
     </form>
   )
+}
+
+export const applyGtd = ({ commit }: LifeRpg) => ({ item, events }: Change) => commit('items', item, events)
+
+export const gtdScreen: ModuleScreen = {
+  describe: (event, { items }) => describeGtdEvent(event, items),
+  isQuiet: isQuietEvent,
+  Section({ life }) {
+    const { items, quests } = life.data
+    return (
+      <Gtd
+        items={items}
+        events={life.events}
+        priorities={tasksIn(weeklyQuest(quests, new Date()))}
+        onChange={applyGtd(life)}
+        onPriority={(item) => applyQuest(life)(toggleWeekly(taskSource(item), crypto.randomUUID(), quests, new Date()))}
+        onReview={() => life.record(reviewEvent(new Date()))}
+      />
+    )
+  },
 }

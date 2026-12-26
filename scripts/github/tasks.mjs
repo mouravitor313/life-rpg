@@ -49,6 +49,9 @@ export const TASKS = [
   t('N02', 0, 'nucleo', 'a', 'Gerar o instalador do desktop', 'Instalar o dashboard no Windows sem terminal.', ['arq', 'road'],
     ['Configurar o empacotamento do Tauri para Windows.', 'Documentar o comando de build no `AGENTS.md`.'],
     ['O instalador é gerado por um comando e instala o app.', 'O app instalado abre, entra na conta e sincroniza.', 'Nenhum segredo no pacote; o instalador não vai para o Git.'], [], now),
+  t('N03', 0, 'nucleo', 'a', 'Ligar módulos aos apps por lista', 'Acrescentar um módulo com poucas linhas e um arquivo próprio de tela, sem reescrever `useLifeRpg.ts` e `App.tsx`.', ['arq', 'road'],
+    ['Tabelas ligadas por uma lista, com criação, pendências, sincronização e limpeza genéricas e tipadas, em `packages/data`.', 'Caminho para um módulo gravar estado e eventos juntos.', 'Descrição de eventos e telas extensíveis por módulo, sem framework de plugins.', 'Passo a passo de como ligar um módulo em `docs/arquitetura.md`.', 'Fora do escopo: `supabase.ts`, `src-tauri/`, `docs/corpo/`, migrations, módulos novos e mudança visual.'],
+    ['Chaves de armazenamento local e nomes de tabela idênticos aos atuais.', 'Hábitos, tarefas e missões funcionam como antes no desktop.', '`pnpm --filter @life-rpg/mobile export:android` funciona.', 'Módulos continuam sem se importar entre si.'], [], now),
 
   t('H01', 1, 'habitos-gtd', 'h', 'Conferir no celular o aviso de um lembrete de tarefa', 'Confirmar que o lembrete chega no horário com o app fechado.', ['road'],
     ['Usar o lembrete já marcado para 28/12/2026, às 8h.'], ['O aviso chegou no horário.', 'Resultado anotado em `docs/roadmap.md`.'], [], now),
