@@ -1,4 +1,5 @@
 import { bodyDay, type StepsInput, type WeightInput } from '@life-rpg/module-corpo';
+import type { RecordResult } from 'react-native-health-connect';
 
 /**
  * Só as funções de leitura da biblioteca. As de escrita e exclusão ficam de fora do tipo
@@ -6,7 +7,7 @@ import { bodyDay, type StepsInput, type WeightInput } from '@life-rpg/module-cor
  */
 export type HealthConnectClient = Pick<
   typeof import('react-native-health-connect'),
-  'getSdkStatus' | 'initialize' | 'getGrantedPermissions' | 'requestPermission' | 'readRecords' | 'aggregateRecord'
+  'getSdkStatus' | 'initialize' | 'getGrantedPermissions' | 'requestPermission' | 'readRecords' | 'aggregateRecord' | 'getChanges'
 >;
 
 export type BodyKind = 'Weight' | 'Steps';
@@ -24,8 +25,12 @@ const SDK_UPDATE_REQUIRED = 2;
 const SDK_AVAILABLE = 3;
 
 export interface BodyReading {
-  /** Pesagens da janela, da mais antiga para a mais nova. */
+  /** Pesagens da janela e as mudadas desde o cursor, da mais antiga para a mais nova. */
   weights: WeightInput[];
+  /** Ids de origem que o Health Connect avisou terem sido excluídos. */
+  deletedWeights: string[];
+  /** Cursor da próxima leitura; nulo sem permissão para peso. Guarde só depois de gravar a leitura. */
+  weightToken: string | null;
   /** Um total por dia de São Paulo, do mais antigo para o mais novo. Dia sem passos não aparece. */
   steps: StepsInput[];
   readAt: string;
@@ -50,7 +55,64 @@ function dayStart(day: string): Date {
 const shiftDay = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
-async function readWeights(client: HealthConnectClient, now: Date): Promise<WeightInput[]> {
+function toWeightInput({ time, weight, metadata }: RecordResult<'Weight'>): WeightInput {
+  // Sem id não há como reconhecer a pesagem na próxima leitura; ela entraria em dobro.
+  if (!metadata?.id) throw new Error('Pesagem sem id de origem.');
+  return {
+    source: 'health-connect',
+    externalId: metadata.id,
+    sourceApp: metadata.dataOrigin || null,
+    measuredAt: time,
+    value: weight.inGrams,
+    unit: 'g',
+    basis: 'measured',
+  };
+}
+
+interface WeightChanges {
+  changed: WeightInput[];
+  deleted: string[];
+  token: string;
+}
+
+/** Mudanças desde o cursor; sem cursor, só cria um. Nulo se o cursor não vale mais. */
+async function readChanges(client: HealthConnectClient, cursor: string | null): Promise<WeightChanges | null> {
+  const changed: WeightInput[] = [];
+  const deleted: string[] = [];
+  let token = cursor;
+  for (;;) {
+    let page;
+    try {
+      page = await client.getChanges(token === null ? { recordTypes: ['Weight'] } : { changesToken: token });
+    } catch (failure) {
+      if (token !== null && codeOf(failure) === 'ARGUMENT_VALIDATION_ERROR') return null;
+      throw failure;
+    }
+    if (page.changesTokenExpired) return null;
+    changed.push(...page.upsertionChanges.map(({ record }) => toWeightInput(record as RecordResult<'Weight'>)));
+    deleted.push(...page.deletionChanges.map((d) => d.recordId));
+    token = page.nextChangesToken;
+    if (!page.hasMore) return { changed, deleted, token };
+  }
+}
+
+/**
+ * O cursor traz exclusões e mudanças antigas; a janela de 30 dias é relida sempre, como
+ * sobreposição, e cobre o cursor vencido. O cursor vem antes da janela: o que mudar entre
+ * os dois aparece na próxima vez.
+ */
+async function readWeights(client: HealthConnectClient, now: Date, cursor: string | null) {
+  const changes = (await readChanges(client, cursor)) ?? (await readChanges(client, null));
+  if (!changes) throw new Error('O Health Connect não criou o cursor de mudanças.');
+  const byId = new Map(
+    [...changes.changed, ...(await readWindow(client, now))].map((w) => ['externalId' in w ? w.externalId : w.id, w]),
+  );
+  for (const id of changes.deleted) byId.delete(id);
+  const weights = [...byId.values()].sort((a, b) => Date.parse(a.measuredAt) - Date.parse(b.measuredAt));
+  return { weights, deletedWeights: changes.deleted, weightToken: changes.token };
+}
+
+async function readWindow(client: HealthConnectClient, now: Date): Promise<WeightInput[]> {
   const weights: WeightInput[] = [];
   let pageToken: string | undefined;
   do {
@@ -63,19 +125,7 @@ async function readWeights(client: HealthConnectClient, now: Date): Promise<Weig
       ascendingOrder: true,
       ...(pageToken ? { pageToken } : {}),
     });
-    for (const { time, weight, metadata } of page.records) {
-      // Sem id não há como reconhecer a pesagem na próxima leitura; ela entraria em dobro.
-      if (!metadata?.id) throw new Error('Pesagem sem id de origem.');
-      weights.push({
-        source: 'health-connect',
-        externalId: metadata.id,
-        sourceApp: metadata.dataOrigin || null,
-        measuredAt: time,
-        value: weight.inGrams,
-        unit: 'g',
-        basis: 'measured',
-      });
-    }
+    weights.push(...page.records.map(toWeightInput));
     pageToken = page.pageToken || undefined;
   } while (pageToken);
   return weights;
@@ -137,6 +187,8 @@ export interface ReadOptions {
   ask?: boolean;
   /** Dias de passos a ler, contando hoje. A primeira importação usa `HISTORY_DAYS`. */
   stepsDays?: number;
+  /** Cursor guardado da última leitura de peso. */
+  weightToken?: string | null;
 }
 
 /**
@@ -145,7 +197,7 @@ export interface ReadOptions {
  */
 export async function readHealthConnect(
   client: HealthConnectClient,
-  { now, ask = false, stepsDays = STEPS_DAYS }: ReadOptions,
+  { now, ask = false, stepsDays = STEPS_DAYS, weightToken = null }: ReadOptions,
 ): Promise<HealthStatus> {
   try {
     const sdk = await client.getSdkStatus();
@@ -163,11 +215,13 @@ export async function readHealthConnect(
     }
     if (missing.length === KINDS.length) return { kind: 'denied' };
 
-    const [weights, steps] = await Promise.all([
-      missing.includes('Weight') ? [] : readWeights(client, now),
+    const [weight, steps] = await Promise.all([
+      missing.includes('Weight')
+        ? { weights: [], deletedWeights: [], weightToken: null }
+        : readWeights(client, now, weightToken),
       missing.includes('Steps') ? [] : readSteps(client, now, stepsDays),
     ]);
-    return { kind: 'connected', reading: { weights, steps, readAt: now.toISOString() }, missing };
+    return { kind: 'connected', reading: { ...weight, steps, readAt: now.toISOString() }, missing };
   } catch (failure) {
     // Permissão retirada entre a conferência e a leitura.
     if (codeOf(failure) === 'PERMISSION_ERROR') return { kind: 'denied' };

@@ -1,17 +1,20 @@
 import { buildSheet, effectiveEvents, scoreEvents, type LifeEvent } from '@life-rpg/core';
 import {
   commitChange,
+  commitMany as commitPlan,
   createEventStore,
   createSupabaseRemote,
   createSupabaseTable,
   createTableGroup,
+  type ChangePlan,
   type EventStore,
   type ItemOf,
   type TableData,
 } from '@life-rpg/data';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { clearImportState } from './bodyImport';
 import { registry, tables } from './modules.config';
 
 export type SyncState = 'sincronizando' | 'em dia' | 'offline';
@@ -70,7 +73,8 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
     setPending(countPending());
   }, [store, group, countPending]);
 
-  const syncNow = useCallback(async () => {
+  const syncing = useRef<Promise<boolean> | null>(null);
+  const runSync = useCallback(async () => {
     setSync('sincronizando');
     const [synced, others] = await Promise.all([store.sync(), group.sync()]);
     const results = [synced, ...others];
@@ -78,7 +82,16 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
     setSync(online ? 'em dia' : 'offline');
     setError(online ? (results.find((r) => r.error !== null)?.error ?? null) : null);
     refresh();
+    return online;
   }, [store, group, refresh]);
+
+  /** Quem chama durante uma sincronização espera a mesma. Verdadeiro se o servidor respondeu tudo. */
+  const syncNow = useCallback(() => {
+    syncing.current ??= runSync().finally(() => {
+      syncing.current = null;
+    });
+    return syncing.current;
+  }, [runSync]);
 
   // Sincroniza ao abrir e sempre que o app volta para o primeiro plano.
   useEffect(() => {
@@ -135,12 +148,39 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
     [store, group, refresh],
   );
 
+  /**
+   * Grava vários registros e os eventos deles na mesma ação. `plan` recebe o estado e o histórico
+   * completo deste instante. Falha se algo não ficou gravado no aparelho; não espera a rede.
+   */
+  const commitMany = useCallback(
+    async <K extends keyof Tables>(
+      table: K,
+      plan: (data: LifeData, history: readonly LifeEvent[]) => ChangePlan<ItemOf<Tables[K]>>,
+    ) => {
+      const { sending } = await commitPlan(store, group, table, plan);
+      refresh();
+      void sending
+        ?.then(([saved, recorded]) => {
+          setSync(saved.error === null && (recorded?.error ?? null) === null ? 'em dia' : 'offline');
+          setError(recorded?.ledgerError ?? null);
+        })
+        .catch(() => setSync('offline')) // o que falta enviar continua na fila
+        .finally(refresh);
+    },
+    [store, group, refresh],
+  );
+
   const clear = useCallback(() => {
     store.clear();
     group.clear();
-  }, [store, group]);
+    // Sem o cache, o cursor pularia o que saiu da fila sem ter sido enviado.
+    clearImportState(localStorage, userId);
+  }, [store, group, userId]);
 
   const ledger = useMemo(() => scoreEvents(events, registry), [events]);
   const sheet = useMemo(() => buildSheet(ledger), [ledger]);
-  return { events, data, ledger, sheet, pending, sync, error, history, record, save, commit, syncNow, clear };
+  return {
+    ownerId: userId, events, data, ledger, sheet, pending, sync, error,
+    history, record, save, commit, commitMany, syncNow, clear,
+  };
 }
