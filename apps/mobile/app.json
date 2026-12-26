@@ -15,13 +15,19 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.liferpg.mobile",
-      "permissions": ["android.permission.USE_EXACT_ALARM"]
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_STEPS"
+      ]
     },
     "plugins": [
       "expo-sqlite",
       "expo-notifications",
       "expo-secure-store",
-      ["expo-sharing", { "ios": { "enabled": false }, "android": { "enabled": true, "singleShareMimeTypes": ["text/plain"] } }]
+      ["expo-sharing", { "ios": { "enabled": false }, "android": { "enabled": true, "singleShareMimeTypes": ["text/plain"] } }],
+      "react-native-health-connect",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }]
     ]
   }
 }
