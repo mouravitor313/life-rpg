@@ -1,4 +1,4 @@
-import { buildSheet, scoreEvents, type LifeEvent } from '@life-rpg/core'
+import { buildSheet, effectiveEvents, scoreEvents, type LifeEvent } from '@life-rpg/core'
 import {
   createEventStore,
   createSupabaseRemote,
@@ -9,7 +9,7 @@ import {
   type TableStore,
 } from '@life-rpg/data'
 import { gtdTable, reviewEvent, type Change, type GtdItem } from '@life-rpg/module-gtd'
-import { checkEvent, habitsTable, type Habit } from '@life-rpg/module-habitos'
+import { checkEvent, habitsTable, uncheckEvent, type Habit } from '@life-rpg/module-habitos'
 import { questsTable, type QuestChange, type QuestRecord } from '@life-rpg/module-missoes'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -74,7 +74,7 @@ export function useEvents(client: SupabaseClient, userId: string) {
       }),
     [client, userId],
   )
-  const [events, setEvents] = useState<LifeEvent[]>(() => store.events())
+  const [events, setEvents] = useState<LifeEvent[]>(() => effectiveEvents(store.events()))
   const [habits, setHabits] = useState<Habit[]>(() => habitStore.items())
   const [items, setItems] = useState<GtdItem[]>(() => gtdStore.items())
   const [quests, setQuests] = useState<QuestRecord[]>(() => questStore.items())
@@ -87,7 +87,7 @@ export function useEvents(client: SupabaseClient, userId: string) {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(() => {
-    setEvents(store.events())
+    setEvents(effectiveEvents(store.events()))
     setHabits(habitStore.items())
     setItems(gtdStore.items())
     setQuests(questStore.items())
@@ -141,7 +141,17 @@ export function useEvents(client: SupabaseClient, userId: string) {
     [record],
   )
 
-  const checkHabit = useCallback((habit: Habit) => record(checkEvent(habit, new Date())), [record])
+  const checkHabit = useCallback(
+    (habit: Habit) => record(checkEvent(habit, new Date(), store.events())),
+    [record, store],
+  )
+  const uncheckHabit = useCallback(
+    async (habit: Habit) => {
+      const undo = uncheckEvent(habit, new Date(), store.events())
+      if (undo) await record(undo)
+    },
+    [record, store],
+  )
 
   const saveHabit = useCallback(
     async (habit: Habit) => {
@@ -198,6 +208,6 @@ export function useEvents(client: SupabaseClient, userId: string) {
   const sheet = useMemo(() => buildSheet(ledger), [ledger])
   return {
     events, habits, items, quests, ledger, sheet, pending, sync, error,
-    recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
+    recordDemo, checkHabit, uncheckHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   }
 }

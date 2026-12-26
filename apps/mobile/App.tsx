@@ -125,7 +125,7 @@ function Login({ client }: { client: SupabaseClient }) {
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
   const {
     events, habits, items, quests, ledger, sheet, pending, sync, error,
-    recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
+    recordDemo, checkHabit, uncheckHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   } = useEvents(client, session.user.id);
   const reminderWarning = useReminders({ habits, items, onCheck: checkHabit, onChange: applyGtd });
   const shared = useSharedCapture(applyGtd);
@@ -175,7 +175,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
 
       <Quests quests={quests} habits={habits} events={events} onChange={applyQuest} />
 
-      <Habits habits={habits} events={events} onCheck={checkHabit} onSave={saveHabit} />
+      <Habits habits={habits} events={events} onCheck={checkHabit} onUncheck={uncheckHabit} onSave={saveHabit} />
 
       <Gtd
         items={items}

@@ -13,10 +13,11 @@ interface Props {
   habits: readonly Habit[]
   events: readonly LifeEvent[]
   onCheck(habit: Habit): Promise<void>
+  onUncheck(habit: Habit): Promise<void>
   onSave(habit: Habit): Promise<void>
 }
 
-export function Habits({ habits, events, onCheck, onSave }: Props) {
+export function Habits({ habits, events, onCheck, onUncheck, onSave }: Props) {
   const [editing, setEditing] = useState<Habit | 'new' | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const now = today(new Date())
@@ -40,9 +41,10 @@ export function Habits({ habits, events, onCheck, onSave }: Props) {
         <div className="habit">
           <button
             className={`check ${done ? 'done' : ''}`}
-            disabled={done}
-            aria-label={done ? `${h.name}: feito hoje` : `Marcar ${h.name} como feito hoje`}
-            onClick={() => void onCheck(h)}
+            aria-pressed={done}
+            aria-label={`${h.name}: feito hoje`}
+            title={done ? 'Desfazer a marcação de hoje' : 'Marcar como feito hoje'}
+            onClick={() => void (done ? onUncheck(h) : onCheck(h))}
           >
             {done ? '✓' : ''}
           </button>

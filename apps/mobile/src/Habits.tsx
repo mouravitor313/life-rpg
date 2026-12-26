@@ -26,10 +26,11 @@ interface Props {
   habits: readonly Habit[];
   events: readonly LifeEvent[];
   onCheck(habit: Habit): Promise<void>;
+  onUncheck(habit: Habit): Promise<void>;
   onSave(habit: Habit): Promise<void>;
 }
 
-export function Habits({ habits, events, onCheck, onSave }: Props) {
+export function Habits({ habits, events, onCheck, onUncheck, onSave }: Props) {
   const [editing, setEditing] = useState<Habit | 'new' | null>(null);
   const now = today(new Date());
   const checks = checksByHabit(events);
@@ -49,12 +50,12 @@ export function Habits({ habits, events, onCheck, onSave }: Props) {
       <View key={h.id} style={styles.habit}>
         <Pressable
           style={[styles.check, done && styles.checkDone]}
-          disabled={done}
-          onPress={() => void onCheck(h)}
+          onPress={() => void (done ? onUncheck(h) : onCheck(h))}
           hitSlop={8}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: done, disabled: done }}
+          accessibilityState={{ checked: done }}
           accessibilityLabel={h.name}
+          accessibilityHint={done ? 'Desfaz a marcação de hoje' : 'Marca como feito hoje'}
         >
           <Text style={styles.checkMark}>{done ? '✓' : ''}</Text>
         </Pressable>
