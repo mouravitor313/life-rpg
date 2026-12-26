@@ -3,6 +3,7 @@ import {
   activeAccounts,
   CATEGORIES,
   categoryLabel,
+  describeBudgetEvent,
   describeExpenseEvent,
   DESCRIPTION_MAX,
   draftOfExpense,
@@ -23,6 +24,7 @@ import {
 import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Budget } from './Budget';
 import type { ModuleScreen } from './screens';
 import type { LifeRpg } from './useLifeRpg';
 
@@ -283,8 +285,11 @@ const applyExpense =
   };
 
 export const expensesScreen: ModuleScreen = {
-  describe: (event, { expenses }) => describeExpenseEvent(event, expenses),
+  describe: (event, { expenses }) => describeExpenseEvent(event, expenses) ?? describeBudgetEvent(event),
   Section: ({ life }) => (
-    <Expenses expenses={life.data.expenses} accounts={life.data.accounts} onChange={applyExpense(life)} />
+    <>
+      <Expenses expenses={life.data.expenses} accounts={life.data.accounts} onChange={applyExpense(life)} />
+      <Budget life={life} />
+    </>
   ),
 };

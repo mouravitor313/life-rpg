@@ -4,6 +4,12 @@ import type { Expense } from './expense.ts'
 
 export const EXPENSE_LOGGED = 'expense.logged'
 export const EXPENSE_REMOVED = 'expense.removed'
+export const BUDGET_MONTH_CLOSED = 'budget.month.closed'
+export const BUDGET_MONTH_REOPENED = 'budget.month.reopened'
+/** Riqueza por um mês com todas as categorias dentro do limite. */
+export const BUDGET_XP = 100
+
+export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 
 /**
  * Só o id do gasto. Eventos não podem ser editados nem apagados, então valor, descrição,
@@ -15,12 +21,40 @@ const ExpenseLoggedSchema = z.strictObject({ expenseId: z.uuid() })
 /** `undoes` é o id do lançamento desfeito; o núcleo passa a ignorá-lo. */
 const ExpenseRemovedSchema = z.strictObject({ expenseId: z.uuid(), undoes: z.uuid() })
 
+/** Só contagens, pelo mesmo motivo: valores e nomes de categoria ficam nas tabelas. */
+const BudgetMonthClosedSchema = z
+  .strictObject({
+    month: z.string().regex(MONTH),
+    /** Categorias que tinham limite. */
+    budgeted: z.number().int().min(1),
+    /** Quantas delas ficaram dentro dele. */
+    within: z.number().int().min(0),
+  })
+  .refine((p) => p.within <= p.budgeted)
+export type BudgetResult = Pick<z.infer<typeof BudgetMonthClosedSchema>, 'budgeted' | 'within'>
+
+/** `undoes` é o id do fechamento refeito. */
+const BudgetMonthReopenedSchema = z.strictObject({ month: z.string().regex(MONTH), undoes: z.uuid() })
+
 /** Gastar não rende XP: Riqueza vem de poupar e de fechar o mês no orçamento (docs/sistema-rpg.md). */
 export const financas = defineModule({
   id: 'financas',
   version: '1.0.0',
-  events: { [EXPENSE_LOGGED]: ExpenseLoggedSchema, [EXPENSE_REMOVED]: ExpenseRemovedSchema },
-  xpRules: [],
+  events: {
+    [EXPENSE_LOGGED]: ExpenseLoggedSchema,
+    [EXPENSE_REMOVED]: ExpenseRemovedSchema,
+    [BUDGET_MONTH_CLOSED]: BudgetMonthClosedSchema,
+    [BUDGET_MONTH_REOPENED]: BudgetMonthReopenedSchema,
+  },
+  xpRules: [
+    {
+      // Sem teto diário: cada mês só fecha uma vez, e limites não valem para meses passados.
+      id: 'mes-no-orcamento',
+      on: BUDGET_MONTH_CLOSED,
+      attribute: 'riqueza',
+      xp: (e) => (e.payload['within'] === e.payload['budgeted'] ? BUDGET_XP : 0),
+    },
+  ],
 })
 
 /** O evento tem o id do próprio gasto: salvar de novo, ou reenviar, dá sempre o mesmo evento. */
