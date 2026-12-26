@@ -1,5 +1,5 @@
 import { ATTRIBUTES, levelFromXp, type Attribute, type LevelProgress } from './attributes.ts'
-import type { LifeEvent } from './events.ts'
+import { effectiveEvents, type LifeEvent } from './events.ts'
 import type { ModuleRegistry } from './module.ts'
 
 export interface XpEntry {
@@ -33,6 +33,7 @@ export function localDay(iso: string, timeZone: string): string {
 /**
  * Converte eventos em lançamentos de XP. Função pura e determinística: rodar de novo
  * sobre o mesmo histórico dá o mesmo ledger, então mudar uma regra é só recalcular.
+ * Evento desfeito não pontua nem gasta o teto do dia.
  */
 export function scoreEvents(
   events: readonly LifeEvent[],
@@ -40,7 +41,7 @@ export function scoreEvents(
   options: ScoreOptions = {},
 ): XpEntry[] {
   const timeZone = options.timeZone ?? DEFAULT_TIME_ZONE
-  const ordered = [...events].sort(
+  const ordered = effectiveEvents(events).sort(
     (a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.id.localeCompare(b.id),
   )
   const usedByRuleDay = new Map<string, number>()

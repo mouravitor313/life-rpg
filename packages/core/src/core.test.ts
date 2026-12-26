@@ -4,6 +4,7 @@ import {
   buildSheet,
   createRegistry,
   defineModule,
+  effectiveEvents,
   isRusty,
   levelFromXp,
   questProgress,
@@ -69,6 +70,30 @@ describe('histórico de XP', () => {
 
   it('fica vazio para atributo sem XP', () => {
     expect(xpHistory([], 'cultura')).toEqual([])
+  })
+})
+
+describe('desfazer', () => {
+  const check = (hour: number, difficulty: number) =>
+    event('habit.checked', 'habitos', `2026-12-24T${hour}:00:00Z`, { habitId: 'ler', difficulty })
+  const undo = (target: LifeEvent, module = 'habitos') =>
+    event('habit.unchecked', module, '2026-12-24T20:00:00Z', { undoes: target.id })
+
+  it('tira o evento desfeito e o que desfaz, em qualquer ordem', () => {
+    const [a, b] = [check(12, 1), check(13, 1)]
+    expect(effectiveEvents([a, b, undo(a)])).toEqual([b])
+    expect(effectiveEvents([undo(a), a, b])).toEqual([b])
+  })
+
+  it('um módulo não desfaz evento de outro', () => {
+    const a = check(12, 1)
+    expect(effectiveEvents([a, undo(a, 'corpo')])).toEqual([a])
+  })
+
+  it('evento desfeito não rende XP e devolve o teto do dia', () => {
+    const [a, b] = [check(12, 4), check(13, 4)]
+    expect(scoreEvents([a, b], registry).map((e) => e.amount)).toEqual([40, 10])
+    expect(scoreEvents([a, b, undo(a)], registry)).toMatchObject([{ eventId: b.id, amount: 40 }])
   })
 })
 

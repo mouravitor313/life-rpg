@@ -1,4 +1,4 @@
-import { scoreEvents, type LifeEvent, type ModuleRegistry, type XpEntry } from '@life-rpg/core'
+import { scoreEvents, undoneId, type LifeEvent, type ModuleRegistry, type XpEntry } from '@life-rpg/core'
 import { diffLedger } from './ledger.ts'
 import { createOutbox, readJson, type FlushResult, type KeyValueStore } from './outbox.ts'
 
@@ -58,6 +58,13 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
     )
   }
 
+  /** Deixa o `xp_ledger` igual ao que as regras atuais geram a partir destes eventos. */
+  async function reconcile(events: readonly LifeEvent[]): Promise<void> {
+    const diff = diffLedger(events, await remote.listLedger(), registry)
+    if (diff.upsert.length > 0) await remote.upsertLedger(diff.upsert)
+    if (diff.remove.length > 0) await remote.removeLedger(diff.remove)
+  }
+
   async function ledgerStep(step: () => Promise<void>): Promise<string | null> {
     try {
       await step()
@@ -90,6 +97,11 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
       const events = [...known.values()]
       kv.setItem(cacheKey, JSON.stringify(events))
 
+      // Desfazer tira XP já gravado e pode devolver teto a outros eventos do dia.
+      if (sent.some((e) => undoneId(e) !== null)) {
+        return { ...result, ledgerError: await ledgerStep(() => reconcile(events)) }
+      }
+
       // Pontua com o histórico todo, por causa do teto diário, mas grava só o que é novo.
       const sentIds = new Set(sent.map((e) => e.id))
       const entries = scoreEvents(events, registry).filter((e) => sentIds.has(e.eventId))
@@ -103,11 +115,7 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
       try {
         const remoteEvents = await remote.list()
         kv.setItem(cacheKey, JSON.stringify(remoteEvents))
-        const ledgerError = await ledgerStep(async () => {
-          const diff = diffLedger(remoteEvents, await remote.listLedger(), registry)
-          if (diff.upsert.length > 0) await remote.upsertLedger(diff.upsert)
-          if (diff.remove.length > 0) await remote.removeLedger(diff.remove)
-        })
+        const ledgerError = await ledgerStep(() => reconcile(remoteEvents))
         return { ...flushed, online: true, error: flushed.error ?? ledgerError }
       } catch (e) {
         return {

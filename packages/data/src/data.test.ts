@@ -229,6 +229,16 @@ describe('ledger de XP', () => {
     expect(r.state.ledgerWrites).toBe(1)
   })
 
+  it('desfazer tira o XP do banco na hora e devolve o teto aos outros eventos do dia', async () => {
+    const { remote, ledger } = fakeRemote()
+    const store = createEventStore({ remote, kv: memoryKv(), registry: capped, namespace: 'u' })
+    const [a, b] = [event('2026-12-24T12:00:00.000Z'), event('2026-12-24T13:00:00.000Z')]
+    await store.record(a, b)
+    expect([...ledger.values()].map((e) => e.amount)).toEqual([10, 5])
+    await store.record({ ...event('2026-12-24T14:00:00.000Z'), payload: { undoes: a.id } })
+    expect([...ledger.values()]).toMatchObject([{ eventId: b.id, amount: 10 }])
+  })
+
   it('evento que chega atrasado redistribui o teto do dia', async () => {
     const r = fakeRemote()
     const store = open(r)
