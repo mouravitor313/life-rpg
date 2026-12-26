@@ -32,7 +32,6 @@ export function capture(text: string, id: string, now: Date): Change {
     notes: (fits ? clean.slice(firstLine.length) : clean).trim().slice(0, NOTES_MAX),
     list: 'inbox',
     repeatDay: null,
-    focus: false,
     completedAt: null,
     createdAt: iso,
     updatedAt: iso,
@@ -62,7 +61,6 @@ export function saveItem(draft: ItemDraft, base: GtdItem | { id: string }, items
   const instant = (iso: string | null) => (iso === null ? null : Date.parse(iso))
   const sameRule = before?.repeat === 'monthly' && instant(before.remindAt) === instant(draft.remindAt)
   const item = build({
-    focus: false,
     completedAt: null,
     createdAt: now.toISOString(),
     ...base,
@@ -75,7 +73,6 @@ export function saveItem(draft: ItemDraft, base: GtdItem | { id: string }, items
       repeat !== 'monthly' || draft.remindAt === null
         ? null
         : sameRule ? before.repeatDay : new Date(draft.remindAt).getDate(),
-    ...(list === 'next' ? {} : { focus: false }),
     updatedAt: now.toISOString(),
   })
   return { item, events: before ? leftInbox(before, list, items, now) : [] }
@@ -105,7 +102,7 @@ export function complete(item: GtdItem, items: readonly GtdItem[], now: Date): C
   const next = nextOccurrence(item, now)
   return {
     item: next === null
-      ? { ...item, list: item.list === 'inbox' ? 'next' : item.list, focus: false, completedAt: iso, updatedAt: iso }
+      ? { ...item, list: item.list === 'inbox' ? 'next' : item.list, completedAt: iso, updatedAt: iso }
       : { ...item, remindAt: next, updatedAt: iso },
     events,
   }
@@ -116,7 +113,7 @@ export function discard(item: GtdItem, items: readonly GtdItem[], now: Date): Ch
     throw new Error('Este projeto ainda tem ações abertas; conclua ou descarte as ações antes.')
   }
   return {
-    item: { ...item, list: 'trash', focus: false, updatedAt: now.toISOString() },
+    item: { ...item, list: 'trash', updatedAt: now.toISOString() },
     events: leftInbox(item, 'trash', items, now),
   }
 }
@@ -125,8 +122,4 @@ export function discard(item: GtdItem, items: readonly GtdItem[], now: Date): Ch
 export function restore(item: GtdItem, now: Date): Change {
   const list = item.list === 'trash' ? 'inbox' : item.list
   return { item: { ...item, list, completedAt: null, updatedAt: now.toISOString() }, events: [] }
-}
-
-export function toggleFocus(item: GtdItem, now: Date): Change {
-  return { item: { ...item, focus: item.list === 'next' && !item.focus, updatedAt: now.toISOString() }, events: [] }
 }

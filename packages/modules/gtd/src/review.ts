@@ -8,7 +8,7 @@ export const REVIEW_STEPS = [
   { id: 'project', title: 'Revisar os projetos', hint: 'Todo projeto precisa de uma próxima ação.' },
   { id: 'waiting', title: 'Revisar o que está aguardando', hint: 'Cobre quem precisa ser cobrado.' },
   { id: 'someday', title: 'Revisar algum dia', hint: 'Traga para agora o que chegou a hora; descarte o que perdeu o sentido.' },
-  { id: 'next', title: 'Escolher as prioridades da semana', hint: 'Marque com a estrela o que não pode ficar para depois.' },
+  { id: 'next', title: 'Escolher as prioridades da semana', hint: 'Ponha na missão da semana o que não pode ficar para depois.' },
 ] as const
 export type ReviewStep = (typeof REVIEW_STEPS)[number]['id']
 

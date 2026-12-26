@@ -2,7 +2,7 @@ import { createRegistry, scoreEvents } from '@life-rpg/core'
 import { describe, expect, it } from 'vitest'
 import {
   capture, complete, discard, EMPTY_ITEM, gtd, gtdEvent, gtdTable, isReviewed, isStuck, nextOccurrence, openIn,
-  parseReminder, reminderParts, restore, reviewEvent, saveItem, toggleFocus, upcomingReminders, weekOf,
+  parseReminder, reminderParts, restore, reviewEvent, saveItem, upcomingReminders, weekOf,
   type GtdItem, type ItemDraft,
 } from './index.ts'
 
@@ -152,11 +152,10 @@ describe('lembretes', () => {
 })
 
 describe('listas e revisão', () => {
-  it('prioridade vem primeiro, depois data; concluída perde a estrela', () => {
+  it('prioridade vem primeiro, depois data', () => {
     const [a, b, c] = [make(1), make(2, { remindAt: local(2027, 0, 1, 9, 0) }), make(3)]
-    const star = toggleFocus(c, NOW).item
-    expect(openIn([a, b, star], 'next').map((i) => i.id)).toEqual([c.id, b.id, a.id])
-    expect(complete(star, [], NOW).item.focus).toBe(false)
+    expect(openIn([a, b, c], 'next', new Set([c.id])).map((i) => i.id)).toEqual([c.id, b.id, a.id])
+    expect(openIn([a, b, c], 'next').map((i) => i.id)).toEqual([b.id, a.id, c.id])
   })
 
   it('uma revisão por semana, de segunda a domingo', () => {

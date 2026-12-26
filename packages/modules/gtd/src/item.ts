@@ -73,8 +73,6 @@ export const GtdItemSchema = z
     repeat: z.enum(REPEATS).nullable(),
     /** Dia escolhido para a repetição mensal; sem ele, 31 viraria 28 para sempre depois de fevereiro. */
     repeatDay: z.number().int().min(1).max(31).nullable(),
-    /** Escolhida como prioridade na revisão semanal. */
-    focus: z.boolean(),
     difficulty: TaskDifficultySchema,
     attribute: z.enum(ATTRIBUTES),
     completedAt: instant.nullable(),
@@ -124,12 +122,13 @@ export const isOpen = (i: GtdItem) => i.completedAt === null && i.list !== 'tras
 
 const time = (iso: string | null) => (iso === null ? Number.POSITIVE_INFINITY : Date.parse(iso))
 
-/** Itens abertos de uma lista: prioridades primeiro, depois por data e por ordem de chegada. */
-export function openIn(items: readonly GtdItem[], list: List): GtdItem[] {
+/** Itens abertos de uma lista: os de `first` (prioridades) na frente, depois por data e por ordem de chegada. */
+export function openIn(items: readonly GtdItem[], list: List, first?: ReadonlySet<string>): GtdItem[] {
   return items
     .filter((i) => i.list === list && isOpen(i))
     .sort((a, b) => {
-      if (a.focus !== b.focus) return a.focus ? -1 : 1
+      const ahead = first?.has(a.id) ?? false
+      if (ahead !== (first?.has(b.id) ?? false)) return ahead ? -1 : 1
       const [x, y] = [time(a.remindAt), time(b.remindAt)]
       return x === y ? time(a.createdAt) - time(b.createdAt) : x - y
     })
@@ -156,7 +155,6 @@ export interface GtdItemRow {
   remind_at: string | null
   repeat: Repeat | null
   repeat_day: number | null
-  focus: boolean
   difficulty: number
   attribute: Attribute
   completed_at: string | null
@@ -168,7 +166,7 @@ export interface GtdItemRow {
 export const gtdTable = {
   table: 'gtd_items',
   columns:
-    'id, title, notes, list, context, project_id, waiting_for, remind_at, repeat, repeat_day, focus, difficulty, attribute, completed_at, created_at, updated_at',
+    'id, title, notes, list, context, project_id, waiting_for, remind_at, repeat, repeat_day, difficulty, attribute, completed_at, created_at, updated_at',
   toRow: (i: GtdItem): GtdItemRow => ({
     id: i.id,
     title: i.title,
@@ -180,7 +178,6 @@ export const gtdTable = {
     remind_at: i.remindAt,
     repeat: i.repeat,
     repeat_day: i.repeatDay,
-    focus: i.focus,
     difficulty: i.difficulty,
     attribute: i.attribute,
     completed_at: i.completedAt,
@@ -199,7 +196,6 @@ export const gtdTable = {
       remindAt: r.remind_at,
       repeat: r.repeat,
       repeatDay: r.repeat_day,
-      focus: r.focus,
       difficulty: r.difficulty,
       attribute: r.attribute,
       completedAt: r.completed_at,

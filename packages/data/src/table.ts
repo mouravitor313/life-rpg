@@ -3,11 +3,19 @@ import { readJson, type FlushResult, type KeyValueStore } from './outbox.ts'
 import type { SyncResult } from './store.ts'
 
 /** Tabela de um módulo: o módulo descreve as colunas e a conversão; aqui fica o transporte. */
-export interface TableSpec<T, Row> {
+export interface TableSpec<T, Row, ReadRow = Row> {
   table: string
+  /** Pode embutir a tabela filha, como em `id, filhas(id, nome)`. */
   columns: string
   toRow(item: T): Row
-  fromRow(row: Row): T
+  fromRow(row: ReadRow): T
+  /** Linhas de outra tabela que fazem parte do item, como os objetivos de uma missão. */
+  children?: {
+    table: string
+    /** Coluna da filha que aponta para o item. */
+    parentKey: string
+    toRows(item: T): { id: string }[]
+  }
 }
 
 export interface TableRemote<T> {
@@ -28,7 +36,26 @@ export interface TableStore<T> {
 
 const PAGE = 1000
 
-export function createSupabaseTable<T, Row extends object>(client: SupabaseClient, spec: TableSpec<T, Row>): TableRemote<T> {
+export function createSupabaseTable<T extends { id: string }, Row extends object, ReadRow = Row>(
+  client: SupabaseClient,
+  spec: TableSpec<T, Row, ReadRow>,
+): TableRemote<T> {
+  /** Grava as filhas e apaga as que saíram do item. Se falhar no meio, a fila reenvia tudo. */
+  async function pushChildren(items: T[], children: NonNullable<typeof spec.children>) {
+    const byItem = items.map((item) => ({ item, rows: children.toRows(item) }))
+    const rows = byItem.flatMap((i) => i.rows)
+    if (rows.length > 0) {
+      const { error } = await client.from(children.table).upsert(rows, { onConflict: 'id' })
+      if (error) throw new Error(error.message)
+    }
+    for (const { item, rows: kept } of byItem) {
+      let stale = client.from(children.table).delete().eq(children.parentKey, item.id)
+      if (kept.length > 0) stale = stale.not('id', 'in', `(${kept.map((r) => r.id).join(',')})`)
+      const { error } = await stale
+      if (error) throw new Error(error.message)
+    }
+  }
+
   return {
     async list() {
       const all: T[] = []
@@ -39,7 +66,7 @@ export function createSupabaseTable<T, Row extends object>(client: SupabaseClien
           .order('id', { ascending: true })
           .range(from, from + PAGE - 1)
         if (error) throw new Error(error.message)
-        const rows = (data ?? []) as unknown as Row[]
+        const rows = (data ?? []) as unknown as ReadRow[]
         all.push(...rows.map(spec.fromRow))
         if (rows.length < PAGE) return all
       }
@@ -49,6 +76,7 @@ export function createSupabaseTable<T, Row extends object>(client: SupabaseClien
       const rows = items.map(spec.toRow) as Record<string, unknown>[]
       const { error } = await client.from(spec.table).upsert(rows, { onConflict: 'id' })
       if (error) throw new Error(error.message)
+      if (spec.children) await pushChildren(items, spec.children)
     },
   }
 }

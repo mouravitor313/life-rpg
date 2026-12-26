@@ -1,5 +1,6 @@
+import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
-import { createTableStore, type KeyValueStore, type TableRemote } from './index.ts'
+import { createSupabaseTable, createTableStore, type KeyValueStore, type TableRemote } from './index.ts'
 
 interface Item { id: string; name: string }
 
@@ -72,5 +73,57 @@ describe('tabela de módulo', () => {
     expect(open('u2').items()).toEqual([])
     store.clear()
     expect(store.items()).toEqual([])
+  })
+})
+
+// O pacote não usa os tipos do navegador; aqui bastam estes dois.
+const { URL, Response } = globalThis as unknown as {
+  URL: new (url: string) => { pathname: string; searchParams: Map<string, string> }
+  Response: new (body: string | null, init: { status: number }) => object
+}
+
+describe('tabela com filhas', () => {
+  interface Parent { id: string; children: string[] }
+
+  function setup(failOn?: string) {
+    const calls: string[] = []
+    const client = createClient('http://banco.test', 'chave', {
+      global: {
+        fetch: async (input: unknown, init?: { method?: string }) => {
+          const url = new URL(String(input))
+          const call = `${init?.method} ${url.pathname.split('/').at(-1)}`
+          const filters = ['quest_id', 'id'].flatMap((k) => (url.searchParams.has(k) ? [`${k}=${url.searchParams.get(k)}`] : []))
+          calls.push([call, ...filters].join(' '))
+          return call === failOn
+            ? new Response(JSON.stringify({ message: 'recusado' }), { status: 400 })
+            : new Response(null, { status: 201 })
+        },
+      },
+    })
+    const remote = createSupabaseTable(client, {
+      table: 'pais',
+      columns: 'id, filhas(id)',
+      toRow: (p: Parent) => ({ id: p.id }),
+      fromRow: (r: { id: string; filhas: { id: string }[] }) => ({ id: r.id, children: r.filhas.map((f) => f.id) }),
+      children: { table: 'filhas', parentKey: 'quest_id', toRows: (p) => p.children.map((id) => ({ id })) },
+    })
+    return { calls, remote }
+  }
+
+  it('grava o item antes das filhas e apaga só as filhas que saíram dele', async () => {
+    const { calls, remote } = setup()
+    await remote.push([{ id: 'p1', children: ['a', 'b'] }, { id: 'p2', children: [] }])
+    expect(calls).toEqual([
+      'POST pais',
+      'POST filhas',
+      'DELETE filhas quest_id=eq.p1 id=not.in.(a,b)',
+      'DELETE filhas quest_id=eq.p2',
+    ])
+  })
+
+  it('falha nas filhas é erro, para o item continuar na fila, e nada é apagado', async () => {
+    const { calls, remote } = setup('POST filhas')
+    await expect(remote.push([{ id: 'p1', children: ['a'] }])).rejects.toThrow('recusado')
+    expect(calls).toEqual(['POST pais', 'POST filhas'])
   })
 })
