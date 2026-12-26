@@ -15,6 +15,13 @@ export interface TableGroup<S extends TableSpecs> {
   pendingCount(): number
   /** Grava localmente na hora e tenta enviar. */
   save<K extends keyof S>(name: K, item: ItemOf<S[K]>): Promise<FlushResult>
+  /** Como `save`, para vários itens da mesma tabela: uma gravação local e um envio só. */
+  saveMany<K extends keyof S>(name: K, items: readonly ItemOf<S[K]>[]): Promise<FlushResult>
+  /**
+   * Apaga de fato as linhas do usuário nestas tabelas, no servidor e no aparelho, uma por vez e
+   * na ordem dada. Para no primeiro erro, sem mexer nas seguintes; repetir é seguro.
+   */
+  removeAll(names: readonly (keyof S)[]): Promise<void>
   /** Um resultado por tabela, na ordem da lista. */
   sync(): Promise<SyncResult[]>
   clear(): void
@@ -44,6 +51,10 @@ export function createTableGroup<S extends TableSpecs>(
     items: () => Object.fromEntries([...stores].map(([name, store]) => [name, store.items()])) as TableData<S>,
     pendingCount: () => all.reduce((total, store) => total + store.pendingCount(), 0),
     save: (name, item) => stores.get(name)!.save(item as { id: string }),
+    saveMany: (name, items) => stores.get(name)!.saveMany(items as readonly { id: string }[]),
+    async removeAll(names) {
+      for (const name of names) await stores.get(name)!.removeAll()
+    },
     sync: () => Promise.all(all.map((store) => store.sync())),
     clear: () => all.forEach((store) => store.clear()),
   }

@@ -193,6 +193,9 @@ importers:
       '@life-rpg/data':
         specifier: workspace:*
         version: link:../../packages/data
+      '@life-rpg/module-corpo':
+        specifier: workspace:*
+        version: link:../../packages/modules/corpo
       '@life-rpg/module-demo':
         specifier: workspace:*
         version: link:../../packages/modules/demo
@@ -257,6 +260,9 @@ importers:
       '@life-rpg/data':
         specifier: workspace:*
         version: link:../../packages/data
+      '@life-rpg/module-corpo':
+        specifier: workspace:*
+        version: link:../../packages/modules/corpo
       '@life-rpg/module-demo':
         specifier: workspace:*
         version: link:../../packages/modules/demo

@@ -28,6 +28,10 @@ function setup() {
         check()
         for (const i of items) rows[table]!.set(i.id, i)
       },
+      async removeAll() {
+        check()
+        rows[table]!.clear()
+      },
     }
   }
   const open = () => createTableGroup({ books, walks }, { remote, kv, namespace: 'u1' })
@@ -78,6 +82,29 @@ describe('grupo de tabelas', () => {
     group.clear()
     expect(group.items()).toEqual({ books: [], walks: [] })
     expect(group.pendingCount()).toBe(0)
+  })
+})
+
+describe('lote e exclusão no grupo', () => {
+  it('o lote vai para a tabela certa', async () => {
+    const { rows, open } = setup()
+    await open().saveMany('walks', [{ id: 'a', steps: 1 }, { id: 'b', steps: 1 }])
+    expect(rows['corpo_walks']!.size).toBe(2)
+    expect(rows['midia_books']!.size).toBe(0)
+  })
+
+  it('apaga só as tabelas pedidas e para na que falhar', async () => {
+    const { down, rows, open } = setup()
+    const group = open()
+    await group.save('books', { id: 'a', title: 'um' })
+    await group.save('walks', { id: 'a', steps: 1 })
+    down.add('corpo_walks')
+    await expect(group.removeAll(['walks', 'books'])).rejects.toThrow('fora do ar')
+    expect(group.items()).toMatchObject({ books: [{ id: 'a' }], walks: [{ id: 'a' }] })
+    down.clear()
+    await group.removeAll(['walks'])
+    expect(group.items()).toMatchObject({ books: [{ id: 'a' }], walks: [] })
+    expect(rows['corpo_walks']!.size).toBe(0)
   })
 })
 
