@@ -6,6 +6,7 @@
     "@life-rpg/core": "workspace:*",
     "@life-rpg/data": "workspace:*",
     "@life-rpg/module-demo": "workspace:*",
+    "@life-rpg/module-financas": "workspace:*",
     "@life-rpg/module-gtd": "workspace:*",
     "@life-rpg/module-habitos": "workspace:*",
     "@life-rpg/module-missoes": "workspace:*",

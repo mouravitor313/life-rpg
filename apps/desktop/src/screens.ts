@@ -1,6 +1,7 @@
 import type { LifeEvent } from '@life-rpg/core'
 import type { ComponentType } from 'react'
 import { demoScreen } from './Demo.tsx'
+import { expensesScreen } from './Expenses.tsx'
 import { gtdScreen } from './Gtd.tsx'
 import { habitsScreen } from './Habits.tsx'
 import { peopleScreen } from './People.tsx'
@@ -17,7 +18,7 @@ export interface ModuleScreen {
 }
 
 /** Módulos na ordem em que aparecem na tela. */
-export const SCREENS: readonly ModuleScreen[] = [questsScreen, habitsScreen, gtdScreen, peopleScreen, demoScreen]
+export const SCREENS: readonly ModuleScreen[] = [questsScreen, habitsScreen, gtdScreen, expensesScreen, peopleScreen, demoScreen]
 
 export function describeEvent(event: LifeEvent, data: LifeData): string {
   for (const screen of SCREENS) {
