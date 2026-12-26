@@ -92,3 +92,9 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0; display: grid; gap: 14px; min-width: 0; }
 legend { font-size: 13px; color: var(--muted); padding: 0 6px; }
 label.inline { flex-direction: row; align-items: center; gap: 8px; }
+.expenses { margin-top: 12px; }
+.expenses > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.expense { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; }
+.expense .name { font-weight: 600; overflow-wrap: anywhere; }
+.expense .muted { margin: 2px 0 0; }
+.expense .amount { font-variant-numeric: tabular-nums; }

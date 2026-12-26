@@ -85,7 +85,7 @@ Documentos: [escopo](corpo/01-corpo-escopo.md), [Health Connect e BLE](corpo/02-
 
 ## Fase 3 — Finanças (1 semana)
 
-- [ ] `[F01]` Lançar gastos, com categorias e contas.
+- [x] `[F01]` Lançar gastos, com categorias e contas, nos dois apps. Falta aplicar a migration e conferir no celular.
 - [ ] `[F02]` Orçamento mensal por categoria.
 - [ ] `[F03]` Metas de poupança.
 - [ ] `[F04]` Importação de extrato em CSV.

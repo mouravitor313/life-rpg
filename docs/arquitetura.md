@@ -136,6 +136,17 @@ Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico
 - **Missão da semana:** pôr uma tarefa como prioridade cria a missão "Prioridades da semana" (secundária, 7 dias de prazo) ou acrescenta um objetivo a ela. É uma missão só, de 50 XP, para não render 50 XP por tarefa. O id vem da segunda-feira da semana. Quem liga tarefa e missão é o app (`taskSource`).
 - Limite conhecido: prioridade descartada, ou reaberta depois de já ter rendido XP, não se cumpre sozinha; tire-a editando a missão.
 
+### Módulo `financas`
+
+- `financas_expenses` guarda os gastos e `financas_accounts`, as contas. Valor é sempre um inteiro em centavos, da digitação ao banco; `parseAmount` lê os dígitos sem passar por fração.
+- O evento `expense.logged` leva **só o id do gasto**. Eventos não podem ser editados nem apagados, então valor, descrição, categoria e conta ficam na tabela. O histórico busca o valor lá.
+- O id do gasto nasce com o formulário e é também o id do evento: tocar duas vezes, corrigir ou reenviar a fila não duplica.
+- Excluir preenche `deleted_at` e registra `expense.removed`, que desfaz o lançamento. Conta é arquivada, nunca apagada.
+- Gastar não rende XP: Riqueza vem de poupar e de fechar o mês no orçamento.
+- Categorias são uma lista fixa no código (`CATEGORIES`). O banco aceita ids novos, então criar uma não exige migration, e um app desatualizado ainda a lê.
+- `account_id` não tem chave estrangeira: cada tabela tem a sua fila, e o gasto feito sem internet pode chegar antes da conta nova.
+- Limite conhecido: gasto excluído num aparelho e corrigido em outro sem internet pode voltar à lista, com o evento desfeito.
+
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |

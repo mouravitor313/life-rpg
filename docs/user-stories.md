@@ -69,7 +69,7 @@ Payloads, ids e regras de XP: [ADR do Corpo](corpo/05-adr-contratos-e-vigor.md).
 ## Finanças (Fase 3)
 
 **F1. Lançar um gasto em segundos.** Valor, categoria, conta.
-- Evento: `expense.logged`.
+- Evento: `expense.logged`, só com o id do gasto.
 
 **F2. Orçamento mensal por categoria.** Barras de gasto contra o limite.
 - Evento no fim do mês: `budget.month.closed` (rende medalha).
