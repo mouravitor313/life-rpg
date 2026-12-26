@@ -25,7 +25,6 @@ import {
   saveItem,
   TASK_DIFFICULTIES,
   TITLE_MAX,
-  toggleFocus,
   type Change,
   type Context,
   type GtdItem,
@@ -127,11 +126,15 @@ export function CaptureButton({ onChange }: { onChange: OnChange }) {
 interface Props {
   items: readonly GtdItem[];
   events: readonly LifeEvent[];
+  /** Tarefas que estão na missão da semana. */
+  priorities: ReadonlySet<string>;
   onChange: OnChange;
+  /** Lança erro se a missão da semana não puder mudar. */
+  onPriority(item: GtdItem): Promise<void>;
   onReview(): Promise<void>;
 }
 
-export function Gtd({ items, events, onChange, onReview }: Props) {
+export function Gtd({ items, events, priorities, onChange, onPriority, onReview }: Props) {
   const [view, setView] = useState<ViewId>('inbox');
   const [context, setContext] = useState<Context | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -143,6 +146,16 @@ export function Gtd({ items, events, onChange, onReview }: Props) {
   function act(action: () => Change) {
     try {
       void onChange(action());
+      setError(null);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }
+
+  /** Põe ou tira a tarefa da missão da semana. */
+  function prioritize(item: GtdItem) {
+    try {
+      void onPriority(item);
       setError(null);
     } catch (e) {
       setError(messageOf(e));
@@ -205,13 +218,16 @@ export function Gtd({ items, events, onChange, onReview }: Props) {
           </Pressable>
           {item.list === 'next' && (
             <Pressable
-              onPress={() => act(() => toggleFocus(item, new Date()))}
-              hitSlop={12}
+              style={[styles.chip, priorities.has(item.id) && styles.chipOn]}
+              onPress={() => prioritize(item)}
+              hitSlop={8}
               accessibilityRole="button"
-              accessibilityState={{ selected: item.focus }}
-              accessibilityLabel={`Prioridade da semana: ${item.title}`}
+              accessibilityState={{ selected: priorities.has(item.id) }}
+              accessibilityLabel={`Missão da semana: ${item.title}`}
             >
-              <Text style={item.focus ? styles.starOn : styles.star}>{item.focus ? '★' : '☆'}</Text>
+              <Text style={priorities.has(item.id) ? styles.chipTextOn : styles.chipText}>
+                {priorities.has(item.id) ? '✓ Na missão' : '+ Missão'}
+              </Text>
             </Pressable>
           )}
         </View>
@@ -223,7 +239,7 @@ export function Gtd({ items, events, onChange, onReview }: Props) {
   };
 
   const list = (name: OpenList) => {
-    const all = openIn(items, name);
+    const all = openIn(items, name, priorities);
     const shown = name === 'next' && context && view === 'next' ? all.filter((i) => i.context === context) : all;
     if (shown.length > 0) return shown.map(row);
     return <Text style={styles.muted}>{all.length > 0 ? 'Nada neste contexto.' : EMPTY_TEXT[name]}</Text>;
@@ -567,8 +583,6 @@ const styles = StyleSheet.create({
   info: { flex: 1 },
   name: { color: '#e8edf2', fontSize: 16, fontWeight: '600' },
   check: { width: 36, height: 36, borderRadius: 8, borderWidth: 2, borderColor: '#8a99a8' },
-  star: { color: '#8a99a8', fontSize: 26 },
-  starOn: { color: '#e9c75a', fontSize: 26 },
   panel: { backgroundColor: '#182028', borderColor: '#2a3542', borderWidth: 1, borderRadius: 10, padding: 16, marginTop: 16 },
   label: { color: '#8a99a8', fontSize: 13, marginTop: 16, marginBottom: 6 },
   input: {

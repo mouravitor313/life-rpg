@@ -2,7 +2,7 @@ import { ATTRIBUTES, type Attribute, type LifeEvent } from '@life-rpg/core'
 import {
   capture, complete, CONTEXT_LABELS, CONTEXTS, DESTINATIONS, discard, draftOf, EMPTY_ITEM, isOpen, isOverdue,
   isReviewed, isStuck, LIST_LABELS, NOTES_MAX, openActions, openIn, REPEAT_LABELS, REPEATS, restore, REVIEW_STEPS,
-  saveItem, TASK_DIFFICULTIES, TITLE_MAX, toggleFocus,
+  saveItem, TASK_DIFFICULTIES, TITLE_MAX,
   type Change, type Context, type GtdItem, type ItemDraft, type List, type Repeat, type TaskDifficulty,
 } from '@life-rpg/module-gtd'
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -27,11 +27,15 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 interface Props {
   items: readonly GtdItem[]
   events: readonly LifeEvent[]
+  /** Tarefas que estão na missão da semana. */
+  priorities: ReadonlySet<string>
   onChange(change: Change): Promise<void>
+  /** Lança erro se a missão da semana não puder mudar. */
+  onPriority(item: GtdItem): Promise<void>
   onReview(): Promise<void>
 }
 
-export function Gtd({ items, events, onChange, onReview }: Props) {
+export function Gtd({ items, events, priorities, onChange, onPriority, onReview }: Props) {
   const [view, setView] = useState<View>('inbox')
   const [context, setContext] = useState<Context | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
@@ -49,6 +53,16 @@ export function Gtd({ items, events, onChange, onReview }: Props) {
     } catch (e) {
       setError(messageOf(e))
       return false
+    }
+  }
+
+  /** Põe ou tira a tarefa da missão da semana. */
+  function prioritize(item: GtdItem) {
+    try {
+      void onPriority(item)
+      setError(null)
+    } catch (e) {
+      setError(messageOf(e))
     }
   }
 
@@ -103,13 +117,13 @@ export function Gtd({ items, events, onChange, onReview }: Props) {
           </div>
           {item.list === 'next' && (
             <button
-              className={`star ${item.focus ? 'on' : ''}`}
-              aria-pressed={item.focus}
-              aria-label={`Prioridade da semana: ${item.title}`}
-              title="Prioridade da semana"
-              onClick={() => act(() => toggleFocus(item, new Date()))}
+              className={`chip ${priorities.has(item.id) ? 'on' : ''}`}
+              aria-pressed={priorities.has(item.id)}
+              aria-label={`Missão da semana: ${item.title}`}
+              title={priorities.has(item.id) ? 'Tirar da missão da semana' : 'Pôr na missão da semana'}
+              onClick={() => prioritize(item)}
             >
-              {item.focus ? '★' : '☆'}
+              {priorities.has(item.id) ? '✓ Na missão' : '+ Missão'}
             </button>
           )}
           <button className="link" aria-expanded={editing === item.id} onClick={() => setEditing(editing === item.id ? null : item.id)}>
@@ -122,7 +136,7 @@ export function Gtd({ items, events, onChange, onReview }: Props) {
   }
 
   const list = (name: (typeof VIEWS)[number]) => {
-    const all = openIn(items, name)
+    const all = openIn(items, name, priorities)
     const shown = name === 'next' && context && view === 'next' ? all.filter((i) => i.context === context) : all
     return shown.length === 0 ? (
       <p className="muted spaced">{all.length > 0 ? 'Nada neste contexto.' : EMPTY_TEXT[name]}</p>

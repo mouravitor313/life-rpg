@@ -1,13 +1,17 @@
 import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core';
 import { describeGtdEvent, isQuietEvent, type GtdItem } from '@life-rpg/module-gtd';
 import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos';
+import { describeQuestEvent, isQuietQuestEvent, toggleWeekly, weeklyQuest, type QuestRecord } from '@life-rpg/module-missoes';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CaptureButton, Gtd } from './src/Gtd';
 import { Habits } from './src/Habits';
 import { LABELS } from './src/labels';
+import { taskSource, tasksIn } from './src/objectiveSources';
+import { Quests } from './src/Quests';
 import { cancelReminders, useReminders } from './src/reminders';
 import { useSharedCapture } from './src/share';
 import { supabase } from './src/supabase';
@@ -24,11 +28,16 @@ const EVENT_LABELS: Record<string, string> = {
   'demo.habit-checked': 'Hábito feito',
 };
 
-function eventLabel(event: LifeEvent, habits: readonly Habit[], items: readonly GtdItem[]): string {
+function eventLabel(
+  event: LifeEvent,
+  habits: readonly Habit[],
+  items: readonly GtdItem[],
+  quests: readonly QuestRecord[],
+): string {
   if (event.type === HABIT_CHECKED) {
     return habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito';
   }
-  return describeGtdEvent(event, items) ?? EVENT_LABELS[event.type] ?? event.type;
+  return describeGtdEvent(event, items) ?? describeQuestEvent(event, quests) ?? EVENT_LABELS[event.type] ?? event.type;
 }
 
 export default function App() {
@@ -115,12 +124,12 @@ function Login({ client }: { client: SupabaseClient }) {
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
   const {
-    events, habits, items, sheet, pending, sync, error,
-    recordDemo, checkHabit, saveHabit, applyGtd, recordReview, syncNow, clear,
+    events, habits, items, quests, sheet, pending, sync, error,
+    recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   } = useEvents(client, session.user.id);
   const reminderWarning = useReminders({ habits, items, onCheck: checkHabit, onChange: applyGtd });
   const shared = useSharedCapture(applyGtd);
-  const recent = events.filter((e) => !isQuietEvent(e)).slice(-6).reverse();
+  const recent = events.filter((e) => !isQuietEvent(e) && !isQuietQuestEvent(e)).slice(-6).reverse();
 
   function signOut() {
     const leave = () => {
@@ -159,9 +168,18 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       {shared && <Text style={styles.muted} accessibilityLiveRegion="polite">{shared}</Text>}
       {reminderWarning && <Text style={styles.error}>{reminderWarning}</Text>}
 
+      <Quests quests={quests} habits={habits} events={events} onChange={applyQuest} />
+
       <Habits habits={habits} events={events} onCheck={checkHabit} onSave={saveHabit} />
 
-      <Gtd items={items} events={events} onChange={applyGtd} onReview={recordReview} />
+      <Gtd
+        items={items}
+        events={events}
+        priorities={tasksIn(weeklyQuest(quests, new Date()))}
+        onChange={applyGtd}
+        onPriority={(item) => applyQuest(toggleWeekly(taskSource(item), randomUUID(), quests, new Date()))}
+        onReview={recordReview}
+      />
 
       <Text style={styles.section}>REGISTRAR</Text>
       {ACTIONS.map((a) => (
@@ -199,7 +217,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       ) : (
         recent.map((e) => (
           <View key={e.id} style={styles.row}>
-            <Text style={styles.text}>{eventLabel(e, habits, items)}</Text>
+            <Text style={styles.text}>{eventLabel(e, habits, items, quests)}</Text>
             <Text style={styles.muted}>
               {new Date(e.occurredAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
             </Text>

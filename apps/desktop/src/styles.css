@@ -25,9 +25,6 @@ ul { list-style: none; margin: 0; padding: 0; }
 .attributes .xp { text-align: right; margin: 0; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .bar div { height: 100%; background: var(--accent); }
-.quest { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
-.quest li { display: flex; justify-content: space-between; padding: 6px 0; }
-.quest li.done { color: var(--accent); }
 .medal { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; padding: 3px 8px; border-radius: 999px; border: 1px solid currentColor; }
 .medal.bronze { color: #c98a5a; } .medal.prata { color: #c3ccd6; } .medal.ouro { color: #e9c75a; }
 .login { max-width: 360px; padding-top: 96px; }
@@ -76,5 +73,15 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
 .task .muted { margin: 2px 0 0; }
 .notes { white-space: pre-line; overflow-wrap: anywhere; }
 .late { color: #e0a84a; }
-.star { background: none; color: var(--muted); padding: 0 4px; font-size: 22px; line-height: 1; }
-.star.on { color: #e9c75a; }
+.quests { display: grid; gap: 14px; }
+.quest { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.quest.ready { border-color: var(--accent); }
+.quest h3 { margin: 0; overflow-wrap: anywhere; }
+.quest ul { margin: 14px 0; }
+.objective { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 14px; padding: 6px 0; overflow-wrap: anywhere; }
+.objective .count { font-variant-numeric: tabular-nums; }
+.objective.done { color: var(--accent); }
+.objective .mark { text-align: center; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin: 0; display: grid; gap: 14px; min-width: 0; }
+legend { font-size: 13px; color: var(--muted); padding: 0 6px; }
+label.inline { flex-direction: row; align-items: center; gap: 8px; }

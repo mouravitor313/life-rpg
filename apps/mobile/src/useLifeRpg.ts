@@ -5,10 +5,12 @@ import {
   createSupabaseTable,
   createTableStore,
   type EventStore,
+  type FlushResult,
   type TableStore,
 } from '@life-rpg/data';
 import { gtdTable, reviewEvent, type Change, type GtdItem } from '@life-rpg/module-gtd';
 import { checkEvent, habitsTable, type Habit } from '@life-rpg/module-habitos';
+import { questsTable, type QuestChange, type QuestRecord } from '@life-rpg/module-missoes';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -64,12 +66,23 @@ export function useEvents(client: SupabaseClient, userId: string) {
       }),
     [client, userId],
   );
+  const questStore: TableStore<QuestRecord> = useMemo(
+    () =>
+      createTableStore({
+        remote: createSupabaseTable(client, questsTable),
+        kv: localStorage,
+        namespace: userId,
+        table: questsTable.table,
+      }),
+    [client, userId],
+  );
   const [events, setEvents] = useState<LifeEvent[]>(() => store.events());
   const [habits, setHabits] = useState<Habit[]>(() => habitStore.items());
   const [items, setItems] = useState<GtdItem[]>(() => gtdStore.items());
+  const [quests, setQuests] = useState<QuestRecord[]>(() => questStore.items());
   const countPending = useCallback(
-    () => store.pendingCount() + habitStore.pendingCount() + gtdStore.pendingCount(),
-    [store, habitStore, gtdStore],
+    () => store.pendingCount() + habitStore.pendingCount() + gtdStore.pendingCount() + questStore.pendingCount(),
+    [store, habitStore, gtdStore, questStore],
   );
   const [pending, setPending] = useState(countPending);
   const [sync, setSync] = useState<SyncState>('sincronizando');
@@ -79,17 +92,18 @@ export function useEvents(client: SupabaseClient, userId: string) {
     setEvents(store.events());
     setHabits(habitStore.items());
     setItems(gtdStore.items());
+    setQuests(questStore.items());
     setPending(countPending());
-  }, [store, habitStore, gtdStore, countPending]);
+  }, [store, habitStore, gtdStore, questStore, countPending]);
 
   const syncNow = useCallback(async () => {
     setSync('sincronizando');
-    const [result, habitResult, gtdResult] = await Promise.all([store.sync(), habitStore.sync(), gtdStore.sync()]);
-    const online = result.online && habitResult.online && gtdResult.online;
+    const results = await Promise.all([store.sync(), habitStore.sync(), gtdStore.sync(), questStore.sync()]);
+    const online = results.every((r) => r.online);
     setSync(online ? 'em dia' : 'offline');
-    setError(online ? (result.error ?? habitResult.error ?? gtdResult.error) : null);
+    setError(online ? (results.find((r) => r.error !== null)?.error ?? null) : null);
     refresh();
-  }, [store, habitStore, gtdStore, refresh]);
+  }, [store, habitStore, gtdStore, questStore, refresh]);
 
   // Sincroniza ao abrir e sempre que o app volta para o primeiro plano.
   useEffect(() => {
@@ -142,13 +156,14 @@ export function useEvents(client: SupabaseClient, userId: string) {
 
   const recordReview = useCallback(() => record(reviewEvent(new Date())), [record]);
 
-  const applyGtd = useCallback(
-    async ({ item, events: created }: Change) => {
-      // Eventos do GTD têm id derivado do fato: o que já está registrado não vai de novo.
+  /** Grava o estado de um módulo junto com os eventos que a mudança gerou. */
+  const commit = useCallback(
+    async (save: () => Promise<FlushResult>, created: LifeEvent[]) => {
+      // Esses eventos têm id derivado do fato: o que já está registrado não vai de novo.
       const known = new Set(store.events().map((e) => e.id));
       const fresh = created.filter((e) => !known.has(e.id));
       // As duas gravações locais acontecem já nestas chamadas; a tela não espera a rede.
-      const saving = gtdStore.save(item);
+      const saving = save();
       const recording = fresh.length > 0 ? store.record(...fresh) : null;
       refresh();
       try {
@@ -160,18 +175,28 @@ export function useEvents(client: SupabaseClient, userId: string) {
       }
       refresh();
     },
-    [store, gtdStore, refresh],
+    [store, refresh],
+  );
+
+  const applyGtd = useCallback(
+    ({ item, events: created }: Change) => commit(() => gtdStore.save(item), created),
+    [commit, gtdStore],
+  );
+  const applyQuest = useCallback(
+    ({ quest, events: created }: QuestChange) => commit(() => questStore.save(quest), created),
+    [commit, questStore],
   );
 
   const clear = useCallback(() => {
     store.clear();
     habitStore.clear();
     gtdStore.clear();
-  }, [store, habitStore, gtdStore]);
+    questStore.clear();
+  }, [store, habitStore, gtdStore, questStore]);
 
   const sheet = useMemo(() => buildSheet(scoreEvents(events, registry)), [events]);
   return {
-    events, habits, items, sheet, pending, sync, error,
-    recordDemo, checkHabit, saveHabit, applyGtd, recordReview, syncNow, clear,
+    events, habits, items, quests, sheet, pending, sync, error,
+    recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   };
 }

@@ -1,11 +1,14 @@
 import { ATTRIBUTES, type LifeEvent } from '@life-rpg/core'
 import { describeGtdEvent, isQuietEvent, type GtdItem } from '@life-rpg/module-gtd'
 import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos'
+import { describeQuestEvent, isQuietQuestEvent, toggleWeekly, weeklyQuest, type QuestRecord } from '@life-rpg/module-missoes'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { Gtd } from './Gtd.tsx'
 import { Habits } from './Habits.tsx'
 import { LABELS } from './labels.ts'
 import { Login } from './Login.tsx'
+import { taskSource, tasksIn } from './objectiveSources.ts'
+import { Quests } from './Quests.tsx'
 import { supabase } from './supabase.ts'
 import { useEvents, useSession } from './useLifeRpg.ts'
 
@@ -20,11 +23,16 @@ const EVENT_LABELS: Record<string, string> = {
   'demo.habit-checked': 'Hábito feito',
 }
 
-function eventLabel(event: LifeEvent, habits: readonly Habit[], items: readonly GtdItem[]): string {
+function eventLabel(
+  event: LifeEvent,
+  habits: readonly Habit[],
+  items: readonly GtdItem[],
+  quests: readonly QuestRecord[],
+): string {
   if (event.type === HABIT_CHECKED) {
     return habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito'
   }
-  return describeGtdEvent(event, items) ?? EVENT_LABELS[event.type] ?? event.type
+  return describeGtdEvent(event, items) ?? describeQuestEvent(event, quests) ?? EVENT_LABELS[event.type] ?? event.type
 }
 
 export function App() {
@@ -50,10 +58,10 @@ function Gate({ client }: { client: SupabaseClient }) {
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
   const {
-    events, habits, items, sheet, pending, sync, error,
-    recordDemo, checkHabit, saveHabit, applyGtd, recordReview, syncNow, clear,
+    events, habits, items, quests, sheet, pending, sync, error,
+    recordDemo, checkHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
   } = useEvents(client, session.user.id)
-  const recent = events.filter((e) => !isQuietEvent(e)).slice(-8).reverse()
+  const recent = events.filter((e) => !isQuietEvent(e) && !isQuietQuestEvent(e)).slice(-8).reverse()
 
   async function signOut() {
     if (pending > 0 && !window.confirm(`Há ${pending} registro(s) ainda não enviados. Sair apaga esses registros. Sair mesmo assim?`)) return
@@ -85,9 +93,18 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
 
       {error && <p className="error" role="alert">{error}</p>}
 
+      <Quests quests={quests} habits={habits} events={events} onChange={applyQuest} />
+
       <Habits habits={habits} events={events} onCheck={checkHabit} onSave={saveHabit} />
 
-      <Gtd items={items} events={events} onChange={applyGtd} onReview={recordReview} />
+      <Gtd
+        items={items}
+        events={events}
+        priorities={tasksIn(weeklyQuest(quests, new Date()))}
+        onChange={applyGtd}
+        onPriority={(item) => applyQuest(toggleWeekly(taskSource(item), crypto.randomUUID(), quests, new Date()))}
+        onReview={recordReview}
+      />
 
       <section>
         <h2>Registrar</h2>
@@ -127,7 +144,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
           <ul className="events">
             {recent.map((e) => (
               <li key={e.id}>
-                <span>{eventLabel(e, habits, items)}</span>
+                <span>{eventLabel(e, habits, items, quests)}</span>
                 <span className="muted">{new Date(e.occurredAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
               </li>
             ))}
