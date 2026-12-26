@@ -102,13 +102,26 @@ Regras do contrato:
 - XP: tarefa rende 10 × dificuldade no atributo escolhido; caixa zerada, 20 em Disciplina, uma vez por dia; projeto, 50 em Ofício; revisão semanal, 50 em Disciplina. Capturar e processar não rendem.
 - Tarefa que se repete não fecha: concluir avança para o próximo horário. O Android agenda os próximos 14 avisos de cada uma e os renova quando o app abre.
 - "Compartilhar para o app" usa `expo-sharing` só para texto e links, sem baixar a página do link.
-- Provisório: `reference` guarda o que depois irá para `notas` ou `estudos`, e as prioridades da semana são uma estrela no item até existir a tela de missões.
+- As prioridades da semana são objetivos de uma missão (veja `missoes`), não um campo da tarefa. A coluna `focus` de `gtd_items`, da antiga estrela, ficou sem uso.
+- Provisório: `reference` guarda o que depois irá para `notas` ou `estudos`.
+
+### Módulo `missoes`
+
+- Usa as tabelas `quests` e `quest_objectives` do núcleo. No aparelho, a missão e os objetivos são um item só; no banco, `createSupabaseTable` grava as duas tabelas (opção `children`).
+- Objetivo avança por evento (tipo, filtro no payload e quantidade, dentro do prazo) ou é marcado à mão. O progresso nunca é gravado: é calculado dos eventos.
+- A lista do que dá para contar fica em `src/objectiveSources.ts` de cada app, porque um módulo não conhece os eventos do outro. Módulo novo acrescenta suas linhas ali.
+- A missão fica "pronta" quando os objetivos obrigatórios estão cumpridos e não há etapa aberta. Concluir é um toque, para dar tempo de cumprir os opcionais antes.
+- XP: principal 150, secundária 50, diária 15, contato 20; cumprir todos os opcionais rende metade a mais. O id do evento `quest.completed` é o da missão, então concluir em dois aparelhos não duplica XP.
+- Abandonar é encerrar o prazo agora. Missão encerrada volta ao editar o prazo; nada é apagado.
+- **Missão da semana:** pôr uma tarefa como prioridade cria a missão "Prioridades da semana" (secundária, 7 dias de prazo) ou acrescenta um objetivo a ela. É uma missão só, de 50 XP, para não render 50 XP por tarefa. O id vem da segunda-feira da semana. Quem liga tarefa e missão é o app (`taskSource`).
+- Limite conhecido: prioridade descartada, ou reaberta depois de já ter rendido XP, não se cumpre sozinha; tire-a editando a missão.
 
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |
 |---|---|---|
 | `habitos` | Hábitos, marcações, sequências | Manual |
+| `missoes` | Missões, objetivos, etapas | Manual; depois, também geradas por outros módulos |
 | `gtd` | Caixa de entrada, próximas ações, projetos, aguardando, algum dia, lembretes | Manual, compartilhar do Android |
 | `corpo` | Passos, caminhadas, peso, treinos, refeições | Health Connect + manual |
 | `financas` | Gastos, receitas, metas de poupança | Manual, importação de CSV |

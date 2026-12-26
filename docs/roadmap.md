@@ -44,7 +44,11 @@ Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido expl�
 - Módulo `gtd`. Em 26/12/2026:
   - [x] Captura, processamento, listas, contextos, projetos, repetição e revisão semanal nos dois apps. Migration aplicada. Fluxo conferido no desktop com um servidor de teste.
   - [ ] Conferir no celular a tela, os lembretes de tarefas e o "compartilhar para o app". Código pronto, mas depende do APK novo (DEC-2026-12-26-05); o `expo prebuild` do item acima também cobre o `expo-sharing`.
-  - [ ] Na revisão semanal, trocar a estrela de prioridade por missões, quando a tela de missões existir.
+  - [x] Na revisão semanal, a estrela de prioridade virou a missão "Prioridades da semana", nos dois apps. Falta conferir no celular, com o APK novo.
+- Módulo `missoes`. Em 26/12/2026:
+  - [x] Criar, acompanhar, concluir, abandonar e retomar missões nos dois apps, com etapas e objetivos opcionais. Sem migration nova. Fluxo conferido no desktop com um servidor de teste.
+  - [ ] Conferir a tela no celular; depende do APK novo (DEC-2026-12-26-05).
+- [ ] Histórico de XP por atributo (N3).
 - [x] Cache local e fila de saída no Android.
 
 **Saída:** você usa o app todos os dias para hábitos e tarefas, inclusive sem internet. Histórias N1–N3, H1–H3, G1–G5.

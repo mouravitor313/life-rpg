@@ -42,8 +42,8 @@ Cada atributo tem nível próprio de 1 a 100. O **nível do personagem** é a so
 | Diária | "8.000 passos", "Caixa de entrada zerada" | Gerada pelos módulos |
 | Contato | "Falar com Fulano este mês" | Módulo `pessoas` |
 
-- Uma missão tem **objetivos obrigatórios** e **opcionais**. Os opcionais rendem bônus.
-- Objetivos são cumpridos por eventos, não por caixa de seleção: "3 treinos na semana" se marca sozinho quando o terceiro treino é registrado.
+- Uma missão tem **objetivos obrigatórios** e **opcionais**. Os opcionais rendem bônus: até metade a mais de XP.
+- Objetivos são cumpridos por eventos sempre que possível: "3 treinos na semana" se marca sozinho quando o terceiro treino é registrado. O que o app não registra é marcado à mão.
 - Missões principais se dividem em etapas, e cada etapa pode ser uma missão secundária.
 
 ## Medalhas
