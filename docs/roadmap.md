@@ -41,8 +41,11 @@ Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido expl�
   - [x] Cadastro, marcação, sequências e XP nos dois apps; mapa do ano no desktop. Migration aplicada.
   - [ ] Conferir no celular os lembretes e o botão "Feito". Código pronto, mas depende do APK novo (DEC-2026-12-26-05). Antes de gerar o APK, rode `npx expo prebuild --platform android`: entraram um plugin e uma permissão.
   - [ ] Desfazer uma marcação feita por engano.
-- Módulo `gtd`: captura, processamento, próximas ações, lembretes, revisão semanal.
-- Cache local e fila de saída no Android; "compartilhar para o app".
+- Módulo `gtd`. Em 26/12/2026:
+  - [x] Captura, processamento, listas, contextos, projetos, repetição e revisão semanal nos dois apps. Migration aplicada. Fluxo conferido no desktop com um servidor de teste.
+  - [ ] Conferir no celular a tela, os lembretes de tarefas e o "compartilhar para o app". Código pronto, mas depende do APK novo (DEC-2026-12-26-05); o `expo prebuild` do item acima também cobre o `expo-sharing`.
+  - [ ] Na revisão semanal, trocar a estrela de prioridade por missões, quando a tela de missões existir.
+- [x] Cache local e fila de saída no Android.
 
 **Saída:** você usa o app todos os dias para hábitos e tarefas, inclusive sem internet. Histórias N1–N3, H1–H3, G1–G5.
 

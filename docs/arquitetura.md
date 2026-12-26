@@ -94,6 +94,16 @@ Regras do contrato:
 - Dificuldade e atributo vão copiados no evento: editar o hábito não muda o XP já ganho. Hábito é arquivado, nunca apagado.
 - Ainda não dá para desfazer uma marcação, porque eventos são só de inserção.
 
+### Módulo `gtd`
+
+- Tudo é um item de `gtd_items` em alguma lista: `inbox`, `next`, `calendar`, `waiting`, `project`, `someday`, `reference` ou `trash`. Projeto também é item, e as ações apontam para ele. Nada é apagado: descartar é mover para `trash`.
+- As ações (`capture`, `saveItem`, `complete`, `discard`…) são funções puras que devolvem o item e os eventos gerados. O app grava os dois, primeiro no aparelho.
+- O id de cada evento é derivado do fato (tarefa, repetição, dia, semana). Refazer, reabrir e concluir de novo, ou agir em dois aparelhos sem internet, não duplica XP.
+- XP: tarefa rende 10 × dificuldade no atributo escolhido; caixa zerada, 20 em Disciplina, uma vez por dia; projeto, 50 em Ofício; revisão semanal, 50 em Disciplina. Capturar e processar não rendem.
+- Tarefa que se repete não fecha: concluir avança para o próximo horário. O Android agenda os próximos 14 avisos de cada uma e os renova quando o app abre.
+- "Compartilhar para o app" usa `expo-sharing` só para texto e links, sem baixar a página do link.
+- Provisório: `reference` guarda o que depois irá para `notas` ou `estudos`, e as prioridades da semana são uma estrela no item até existir a tela de missões.
+
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |

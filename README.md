@@ -8,9 +8,9 @@ Uso de uma pessoa só. Não é um produto: não há multiusuário nem metas de e
 
 ## Estado
 
-Fase 0 em andamento. Stack decidida em 24/12/2026: Expo + Tauri + Supabase.
+Fase 1 em andamento, com pendências da Fase 0. Stack decidida em 24/12/2026: Expo + Tauri + Supabase.
 
-Pronto: monorepo, núcleo (eventos, motor de XP, missões) com testes, projeto no Supabase com a migration do núcleo aplicada, e os dois apps com login, registro de eventos reais, cache local e fila de envio para quando não há rede.
+Pronto: monorepo, núcleo (eventos, motor de XP, missões) com testes, projeto no Supabase com a migration do núcleo aplicada, e os dois apps com login, registro de eventos reais, cache local e fila de envio para quando não há rede. Módulos prontos: `habitos` e `gtd`, ainda sem teste no celular.
 
 Falta na Fase 0: guardar a sessão no cofre do sistema, reinstalar o APK com a gravação do `xp_ledger` e gerar o instalador do desktop. Detalhes em [docs/roadmap.md](docs/roadmap.md).
 
@@ -49,7 +49,7 @@ apps/
 packages/
   core/           Núcleo: eventos, motor de XP, registro de módulos, schemas Zod
   data/           Acesso ao Supabase, cache local e fila de saída
-  modules/        Um pacote por subaplicativo (hoje só `demo`, o molde)
+  modules/        Um pacote por subaplicativo (`habitos`, `gtd` e `demo`, o molde)
 supabase/
   migrations/     SQL versionado (núcleo e módulos)
   functions/      Edge Functions (OAuth e coletor do Spotify, ingestão de arquivos)
