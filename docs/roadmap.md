@@ -59,7 +59,7 @@ Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido expl�
 
 ## Fase 2 — Corpo (1 a 2 semanas)
 
-Documentos: [escopo](corpo/01-corpo-escopo.md), [Health Connect e BLE](corpo/02-health-connect-e-ble.md), [dados](corpo/03-corpo-dados-e-implementacao.md), [arquitetura e fluxo](corpo/04-corpo-arquitetura-e-fluxo.md).
+Documentos: [escopo](corpo/01-corpo-escopo.md), [Health Connect e BLE](corpo/02-health-connect-e-ble.md), [dados](corpo/03-corpo-dados-e-implementacao.md), [arquitetura e fluxo](corpo/04-corpo-arquitetura-e-fluxo.md), [ADR de contratos e Vigor](corpo/05-adr-contratos-e-vigor.md).
 
 - **2.1 Fundação**
   - [ ] `[C01]` Contratos de evento, regras de Vigor e pontos de integração (ADR).
