@@ -100,3 +100,13 @@ label.inline { flex-direction: row; align-items: center; gap: 8px; }
 .expense .name { font-weight: 600; overflow-wrap: anywhere; }
 .expense .muted { margin: 2px 0 0; }
 .expense .amount { font-variant-numeric: tabular-nums; }
+.library { margin-top: 12px; }
+.library > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.material { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; }
+.material .name { font-weight: 600; overflow-wrap: anywhere; }
+.material .muted { margin: 2px 0 0; }
+.missing { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 8px; font-size: 13px; }
+.missing label { position: relative; text-decoration: underline; cursor: pointer; }
+.missing label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.missing input { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.material > :last-child { grid-column: 3; }

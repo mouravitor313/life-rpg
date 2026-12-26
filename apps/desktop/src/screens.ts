@@ -4,6 +4,7 @@ import { demoScreen } from './Demo.tsx'
 import { expensesScreen } from './Expenses.tsx'
 import { gtdScreen } from './Gtd.tsx'
 import { habitsScreen } from './Habits.tsx'
+import { libraryScreen } from './Library.tsx'
 import { peopleScreen } from './People.tsx'
 import { questsScreen } from './Quests.tsx'
 import type { LifeData, LifeRpg } from './useLifeRpg.ts'
@@ -18,7 +19,7 @@ export interface ModuleScreen {
 }
 
 /** Módulos na ordem em que aparecem na tela. */
-export const SCREENS: readonly ModuleScreen[] = [questsScreen, habitsScreen, gtdScreen, expensesScreen, peopleScreen, demoScreen]
+export const SCREENS: readonly ModuleScreen[] = [questsScreen, habitsScreen, gtdScreen, expensesScreen, peopleScreen, libraryScreen, demoScreen]
 
 export function describeEvent(event: LifeEvent, data: LifeData): string {
   for (const screen of SCREENS) {

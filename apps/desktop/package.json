@@ -13,6 +13,7 @@
     "@life-rpg/core": "workspace:*",
     "@life-rpg/data": "workspace:*",
     "@life-rpg/module-demo": "workspace:*",
+    "@life-rpg/module-estudos": "workspace:*",
     "@life-rpg/module-financas": "workspace:*",
     "@life-rpg/module-gtd": "workspace:*",
     "@life-rpg/module-habitos": "workspace:*",
@@ -20,6 +21,7 @@
     "@life-rpg/module-pessoas": "workspace:*",
     "@supabase/supabase-js": "^2.121.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
