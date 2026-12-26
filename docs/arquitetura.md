@@ -80,14 +80,30 @@ export const habitos = defineModule({
 
 O que fica fora do manifesto, por enquanto:
 - **Migrations** em `supabase/migrations/`, com tabelas de prefixo `<id>_`, porque é onde a CLI do Supabase procura.
-- **Tabelas do módulo:** ele exporta uma descrição (nome, colunas, conversão) e o app a liga a `createTableStore` (`packages/data`), que cuida de cache, fila de saída e envio.
+- **Tabelas do módulo:** ele exporta uma descrição (nome, colunas, conversão) e o app a liga por `createTableGroup` (`packages/data`), que cuida de cache, fila de saída e envio.
 - **Telas** em cada app (`apps/*/src`), e modelos de missão e tarefas agendadas quando o primeiro módulo precisar.
 
 Regras do contrato:
 - Um módulo **não importa outro**. Eles se enxergam só por eventos.
 - As tabelas do módulo guardam o estado dele; o evento é a ponte para XP e missões.
-- Ligar um módulo é acrescentá-lo a `src/modules.config.ts` dos dois apps e rodar as migrations. Desligar esconde as telas e para as regras, sem apagar dados.
+- Ligar um módulo segue o passo a passo abaixo. Desligar esconde as telas e para as regras, sem apagar dados.
 - Cada release pode trazer módulos novos sem tocar em `packages/core`.
+
+### Ligar um módulo novo
+
+Em cada app, sem mexer em `useLifeRpg.ts` nem em `App.tsx`:
+
+1. Acrescente o pacote ao `package.json` do app (`"@life-rpg/module-<id>": "workspace:*"`), rode `pnpm install` e aplique as migrations do módulo.
+2. Em `src/modules.config.ts`, inclua o manifesto em `registry` e, se o módulo tiver tabelas, cada descrição em `tables`. O nome dado ali é o que as telas usam em `life.data.<nome>`. A chave local vem do nome da tabela no banco: depois de publicado, não o mude.
+3. Crie `src/<Modulo>.tsx` com a tela e exporte um `ModuleScreen`: `Section` (recebe `life`), `describe` (texto do evento, ou nulo) e, se houver eventos que não vão ao histórico, `isQuiet`.
+4. Inclua esse objeto em `SCREENS`, em `src/screens.ts`, na posição em que a tela deve aparecer.
+5. Se missões puderem contar os eventos do módulo, acrescente-os a `src/objectiveSources.ts`.
+
+Para gravar, a tela usa `life`:
+- `commit('<nome>', item, eventos)`: estado e eventos juntos. É o caminho normal; evento já registrado, com o mesmo id, não vai de novo.
+- `save('<nome>', item)`: só o estado. `record(evento)`: só um evento.
+
+Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico completo, com os desfeitos.
 
 ### Módulo `habitos`
 

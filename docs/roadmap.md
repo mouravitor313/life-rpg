@@ -29,6 +29,7 @@ Falta:
 - [x] Gravação do `xp_ledger` pelo celular conferida no Supabase em 26/12/2026, inclusive a retirada do XP ao desfazer.
 - [x] JDK 17 e Android SDK (`C:\Android\Sdk`) instalados; APK de release arm64 instalado por USB no Galaxy S24 em 26/12/2026; abre na tela de login.
 - [ ] `[N02]` Instalador do desktop.
+- [ ] `[N03]` Ligar módulos aos apps por lista, para desenvolver módulos em paralelo sem conflito.
 - [x] Repositório público no GitHub, em 26/12/2026 (DEC-2026-12-26-06, que substitui a DEC-2026-12-26-01).
 
 Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido explícito):

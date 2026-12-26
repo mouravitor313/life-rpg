@@ -1,14 +1,16 @@
 import { ATTRIBUTES, type Attribute, type LifeEvent, type QuestKind } from '@life-rpg/core'
 import type { Habit } from '@life-rpg/module-habitos'
 import {
-  abandonQuest, closedQuests, completeQuest, dayOf, draftOfQuest, emptyObjective, emptyQuest, KIND_LABELS, lastDay,
-  MANUAL_KINDS, openQuests, parentOptions, pickSource, saveQuest, showDay, sourceKey, TARGET_MAX, TITLE_MAX,
-  toggleObjective, viewQuest,
+  abandonQuest, closedQuests, completeQuest, dayOf, describeQuestEvent, draftOfQuest, emptyObjective, emptyQuest,
+  isQuietQuestEvent, KIND_LABELS, lastDay, MANUAL_KINDS, openQuests, parentOptions, pickSource, saveQuest, showDay, sourceKey,
+  TARGET_MAX, TITLE_MAX, toggleObjective, viewQuest,
   type ObjectiveDraft, type ObjectiveSource, type QuestChange, type QuestDraft, type QuestRecord, type QuestView,
 } from '@life-rpg/module-missoes'
 import { useState, type FormEvent } from 'react'
 import { LABELS } from './labels.ts'
 import { objectiveSources } from './objectiveSources.ts'
+import type { ModuleScreen } from './screens.ts'
+import type { LifeRpg } from './useLifeRpg.ts'
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -274,4 +276,14 @@ function QuestForm({ quest, quests, sources, onChange, onClose }: FormProps) {
       </div>
     </form>
   )
+}
+
+export const applyQuest = ({ commit }: LifeRpg) => ({ quest, events }: QuestChange) => commit('quests', quest, events)
+
+export const questsScreen: ModuleScreen = {
+  describe: (event, { quests }) => describeQuestEvent(event, quests),
+  isQuiet: isQuietQuestEvent,
+  Section: ({ life }) => (
+    <Quests quests={life.data.quests} habits={life.data.habits} events={life.events} onChange={applyQuest(life)} />
+  ),
 }

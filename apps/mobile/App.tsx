@@ -1,44 +1,15 @@
-import { type LifeEvent } from '@life-rpg/core';
-import { describeGtdEvent, isQuietEvent, type GtdItem } from '@life-rpg/module-gtd';
-import { HABIT_CHECKED, type Habit } from '@life-rpg/module-habitos';
-import { describeQuestEvent, isQuietQuestEvent, toggleWeekly, weeklyQuest, type QuestRecord } from '@life-rpg/module-missoes';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Attributes } from './src/Attributes';
-import { CaptureButton, Gtd } from './src/Gtd';
-import { Habits } from './src/Habits';
-import { taskSource, tasksIn } from './src/objectiveSources';
-import { Quests } from './src/Quests';
+import { applyGtd, CaptureButton } from './src/Gtd';
+import { habitActions } from './src/Habits';
 import { cancelReminders, useReminders } from './src/reminders';
 import { useSharedCapture } from './src/share';
+import { describeEvent, isQuiet, SCREENS } from './src/screens';
 import { supabase } from './src/supabase';
-import { useEvents, useSession } from './src/useLifeRpg';
-
-// Ações provisórias do módulo de exemplo; saem quando `corpo` e `estudos` existirem.
-const ACTIONS = [
-  { label: 'Treino de 50 min', type: 'demo.workout-completed', payload: { minutes: 50 } },
-  { label: 'Estudo de 45 min', type: 'demo.study-session', payload: { minutes: 45 } },
-] as const;
-
-const EVENT_LABELS: Record<string, string> = {
-  ...Object.fromEntries(ACTIONS.map((a) => [a.type, a.label])),
-  'demo.habit-checked': 'Hábito feito',
-};
-
-function eventLabel(
-  event: LifeEvent,
-  habits: readonly Habit[],
-  items: readonly GtdItem[],
-  quests: readonly QuestRecord[],
-): string {
-  if (event.type === HABIT_CHECKED) {
-    return habits.find((h) => h.id === event.payload['habitId'])?.name ?? 'Hábito feito';
-  }
-  return describeGtdEvent(event, items) ?? describeQuestEvent(event, quests) ?? EVENT_LABELS[event.type] ?? event.type;
-}
+import { useLifeRpg, useSession } from './src/useLifeRpg';
 
 export default function App() {
   return (
@@ -123,17 +94,20 @@ function Login({ client }: { client: SupabaseClient }) {
 }
 
 function Dashboard({ client, session }: { client: SupabaseClient; session: Session }) {
-  const {
-    events, habits, items, quests, ledger, sheet, pending, sync, error,
-    recordDemo, checkHabit, uncheckHabit, saveHabit, applyGtd, applyQuest, recordReview, syncNow, clear,
-  } = useEvents(client, session.user.id);
-  const reminderWarning = useReminders({ habits, items, onCheck: checkHabit, onChange: applyGtd });
-  const shared = useSharedCapture(applyGtd);
-  const recent = events.filter((e) => !isQuietEvent(e) && !isQuietQuestEvent(e)).slice(-6).reverse();
+  const life = useLifeRpg(client, session.user.id);
+  const { events, data, ledger, sheet, pending, sync, error, syncNow, clear } = life;
+  const reminderWarning = useReminders({
+    habits: data.habits,
+    items: data.items,
+    onCheck: habitActions(life).check,
+    onChange: applyGtd(life),
+  });
+  const shared = useSharedCapture(applyGtd(life));
+  const recent = events.filter((e) => !isQuiet(e)).slice(-6).reverse();
   const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
-  const describeEvent = (id: string) => {
+  const describeById = (id: string) => {
     const event = byId.get(id);
-    return event ? eventLabel(event, habits, items, quests) : 'Registro';
+    return event ? describeEvent(event, data) : 'Registro';
   };
 
   function signOut() {
@@ -173,32 +147,9 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       {shared && <Text style={styles.muted} accessibilityLiveRegion="polite">{shared}</Text>}
       {reminderWarning && <Text style={styles.error}>{reminderWarning}</Text>}
 
-      <Quests quests={quests} habits={habits} events={events} onChange={applyQuest} />
+      {SCREENS.map(({ Section }, i) => <Section key={i} life={life} />)}
 
-      <Habits habits={habits} events={events} onCheck={checkHabit} onUncheck={uncheckHabit} onSave={saveHabit} />
-
-      <Gtd
-        items={items}
-        events={events}
-        priorities={tasksIn(weeklyQuest(quests, new Date()))}
-        onChange={applyGtd}
-        onPriority={(item) => applyQuest(toggleWeekly(taskSource(item), randomUUID(), quests, new Date()))}
-        onReview={recordReview}
-      />
-
-      <Text style={styles.section}>REGISTRAR</Text>
-      {ACTIONS.map((a) => (
-        <Pressable
-          key={a.type}
-          style={styles.button}
-          onPress={() => void recordDemo(a.type, a.payload)}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>{a.label}</Text>
-        </Pressable>
-      ))}
-
-      <Attributes sheet={sheet} ledger={ledger} describe={describeEvent} />
+      <Attributes sheet={sheet} ledger={ledger} describe={describeById} />
 
       <Text style={styles.section}>ÚLTIMOS REGISTROS</Text>
       {recent.length === 0 ? (
@@ -206,7 +157,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
       ) : (
         recent.map((e) => (
           <View key={e.id} style={styles.row}>
-            <Text style={styles.text}>{eventLabel(e, habits, items, quests)}</Text>
+            <Text style={styles.text}>{describeEvent(e, data)}</Text>
             <Text style={styles.muted}>
               {new Date(e.occurredAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
             </Text>
@@ -223,7 +174,7 @@ function Dashboard({ client, session }: { client: SupabaseClient; session: Sessi
         </Pressable>
       </View>
     </ScrollView>
-    <CaptureButton onChange={applyGtd} />
+    <CaptureButton onChange={applyGtd(life)} />
     </>
   );
 }
