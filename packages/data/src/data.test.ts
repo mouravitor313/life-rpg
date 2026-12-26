@@ -1,0 +1,163 @@
+import { createRegistry, defineModule, type LifeEvent } from '@life-rpg/core'
+import { describe, expect, it } from 'vitest'
+import { createEventStore, createOutbox, type EventRemote, type KeyValueStore } from './index.ts'
+
+function memoryKv(): KeyValueStore & { data: Map<string, string> } {
+  const data = new Map<string, string>()
+  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }
+}
+
+let seq = 0
+function event(occurredAt = '2026-12-24T12:00:00.000Z'): LifeEvent {
+  seq++
+  return {
+    id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`,
+    module: 't',
+    type: 't.done',
+    occurredAt,
+    payload: {},
+    source: 'manual',
+  }
+}
+
+/** Servidor falso: guarda por id (como o upsert que ignora repetidos) e pode ficar offline. */
+function fakeRemote() {
+  const rows = new Map<string, LifeEvent>()
+  const state = { offline: false, pushes: 0 }
+  const remote: EventRemote = {
+    async list() {
+      if (state.offline) throw new Error('sem rede')
+      return [...rows.values()]
+    },
+    async push(events) {
+      if (state.offline) throw new Error('sem rede')
+      state.pushes++
+      for (const e of events) if (!rows.has(e.id)) rows.set(e.id, e)
+    },
+  }
+  return { remote, rows, state }
+}
+
+const registry = createRegistry([
+  defineModule({ id: 't', version: '0', events: { 't.done': { safeParse: (v: unknown) => ({ success: true, data: v }) } as never }, xpRules: [] }),
+])
+
+describe('fila de saída', () => {
+  it('mantém os eventos quando o envio falha e envia depois', async () => {
+    const kv = memoryKv()
+    let online = false
+    const sent: LifeEvent[] = []
+    const outbox = createOutbox(kv, async (batch) => {
+      if (!online) throw new Error('sem rede')
+      sent.push(...batch)
+    })
+    const a = event()
+    const b = event()
+    outbox.enqueue(a)
+    outbox.enqueue(b)
+
+    expect(await outbox.flush()).toEqual({ sent: 0, pending: 2, error: 'sem rede' })
+    expect(outbox.pending()).toHaveLength(2)
+
+    online = true
+    expect(await outbox.flush()).toEqual({ sent: 2, pending: 0, error: null })
+    expect(sent.map((e) => e.id)).toEqual([a.id, b.id])
+    expect(outbox.pending()).toEqual([])
+  })
+
+  it('não enfileira o mesmo id duas vezes', () => {
+    const outbox = createOutbox(memoryKv(), async () => {})
+    const a = event()
+    outbox.enqueue(a)
+    outbox.enqueue(a)
+    expect(outbox.pending()).toHaveLength(1)
+  })
+
+  it('preserva o que entrou na fila durante um envio', async () => {
+    const kv = memoryKv()
+    const late = event()
+    let outbox: ReturnType<typeof createOutbox>
+    outbox = createOutbox(kv, async () => {
+      outbox.enqueue(late)
+    })
+    outbox.enqueue(event())
+    expect(await outbox.flush()).toMatchObject({ sent: 1, pending: 1 })
+    expect(outbox.pending().map((e) => e.id)).toEqual([late.id])
+  })
+
+  it('sobrevive a reinício: a fila vem do armazenamento', async () => {
+    const kv = memoryKv()
+    createOutbox(kv, async () => { throw new Error('x') }).enqueue(event())
+    const sent: LifeEvent[] = []
+    const reopened = createOutbox(kv, async (b) => void sent.push(...b))
+    await reopened.flush()
+    expect(sent).toHaveLength(1)
+  })
+
+  it('trata armazenamento corrompido como fila vazia', () => {
+    const kv = memoryKv()
+    kv.setItem('life-rpg.outbox', '{nao é json')
+    expect(createOutbox(kv, async () => {}).pending()).toEqual([])
+  })
+})
+
+describe('loja de eventos', () => {
+  it('grava online: vai ao servidor e continua visível', async () => {
+    const { remote, rows } = fakeRemote()
+    const store = createEventStore({ remote, kv: memoryKv(), registry, namespace: 'u1' })
+    const a = event()
+    expect(await store.record(a)).toMatchObject({ sent: 1, error: null })
+    expect(rows.has(a.id)).toBe(true)
+    expect(store.events().map((e) => e.id)).toEqual([a.id])
+    expect(store.pendingCount()).toBe(0)
+  })
+
+  it('grava offline: aparece na tela, fica pendente e sobe no próximo sync', async () => {
+    const { remote, rows, state } = fakeRemote()
+    const store = createEventStore({ remote, kv: memoryKv(), registry, namespace: 'u1' })
+    state.offline = true
+    const a = event()
+    expect((await store.record(a)).error).toBe('sem rede')
+    expect(store.events().map((e) => e.id)).toEqual([a.id])
+    expect(store.pendingCount()).toBe(1)
+    expect((await store.sync()).online).toBe(false)
+
+    state.offline = false
+    expect(await store.sync()).toMatchObject({ sent: 1, pending: 0, online: true, error: null })
+    expect(rows.has(a.id)).toBe(true)
+    expect(store.events()).toHaveLength(1)
+  })
+
+  it('sync traz eventos criados em outro aparelho, em ordem de tempo', async () => {
+    const { remote, rows } = fakeRemote()
+    const store = createEventStore({ remote, kv: memoryKv(), registry, namespace: 'u1' })
+    const mine = event('2026-12-24T12:00:00.000Z')
+    await store.record(mine)
+    const other = event('2026-12-23T08:00:00.000Z')
+    rows.set(other.id, other)
+    await store.sync()
+    expect(store.events().map((e) => e.id)).toEqual([other.id, mine.id])
+  })
+
+  it('recusa evento inválido sem enfileirar', async () => {
+    const { remote, state } = fakeRemote()
+    const store = createEventStore({ remote, kv: memoryKv(), registry, namespace: 'u1' })
+    await expect(store.record({ ...event(), type: 'outro.tipo' })).rejects.toThrow(/desconhecido/)
+    expect(store.pendingCount()).toBe(0)
+    expect(state.pushes).toBe(0)
+  })
+
+  it('separa contas pelo namespace e limpa só a própria', async () => {
+    const kv = memoryKv()
+    const { remote, state } = fakeRemote()
+    state.offline = true
+    const u1 = createEventStore({ remote, kv, registry, namespace: 'u1' })
+    const u2 = createEventStore({ remote, kv, registry, namespace: 'u2' })
+    await u1.record(event())
+    expect(u2.events()).toEqual([])
+    await u2.record(event())
+    u1.clear()
+    expect(u1.events()).toEqual([])
+    expect(u2.events()).toHaveLength(1)
+  })
+})

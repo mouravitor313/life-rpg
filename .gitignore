@@ -19,6 +19,6 @@ supabase/.temp/
 .DS_Store
 Thumbs.db
 # Dados pessoais e exports nunca entram no Git
-data/
+/data/
 exports/
 backups/
