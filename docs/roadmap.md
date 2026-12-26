@@ -23,7 +23,8 @@ Falta:
 - [x] Teste de ponta a ponta com a conta real: login no desktop e no celular e sincronização entre os dois. Feito em 26/12/2026.
 - [ ] Guardar a sessão no cofre do sistema (hoje fica no armazenamento local do app, sem cifra).
 - [x] Gravar o `xp_ledger` no banco (`packages/data/src/ledger.ts`). Conferido com a conta real pelo desktop em 26/12/2026.
-- [ ] Reinstalar o APK no celular com a gravação do `xp_ledger`. Adiado em 26/12/2026: primeiro mais funcionalidades, depois um APK novo (DEC-2026-12-26-05).
+- [x] APK novo instalado por USB no Galaxy S24 em 26/12/2026, por cima do anterior, com tudo o que está pronto até o desfazer de hábito. Abre sem erro.
+- [x] Gravação do `xp_ledger` pelo celular conferida no Supabase em 26/12/2026, inclusive a retirada do XP ao desfazer.
 - [x] JDK 17 e Android SDK (`C:\Android\Sdk`) instalados; APK de release arm64 instalado por USB no Galaxy S24 em 26/12/2026; abre na tela de login.
 - [ ] Instalador do desktop.
 
@@ -39,16 +40,17 @@ Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido expl�
 - Tela do personagem, atributos, histórico de XP, missões.
 - Módulo `habitos` com lembretes e sequências. Em 26/12/2026:
   - [x] Cadastro, marcação, sequências e XP nos dois apps; mapa do ano no desktop. Migration aplicada.
-  - [ ] Conferir no celular os lembretes e o botão "Feito". Código pronto, mas depende do APK novo (DEC-2026-12-26-05). Antes de gerar o APK, rode `npx expo prebuild --platform android`: entraram um plugin e uma permissão.
-  - [x] Desfazer a marcação de hoje feita por engano, nos dois apps, tocando nela de novo. Falta conferir no celular, com o APK novo.
+  - [x] Lembretes e botão "Feito" conferidos no celular em 26/12/2026.
+  - [x] Desfazer a marcação de hoje feita por engano, nos dois apps, tocando nela de novo. Conferido no celular em 26/12/2026.
 - Módulo `gtd`. Em 26/12/2026:
   - [x] Captura, processamento, listas, contextos, projetos, repetição e revisão semanal nos dois apps. Migration aplicada. Fluxo conferido no desktop com um servidor de teste.
-  - [ ] Conferir no celular a tela, os lembretes de tarefas e o "compartilhar para o app". Código pronto, mas depende do APK novo (DEC-2026-12-26-05); o `expo prebuild` do item acima também cobre o `expo-sharing`.
-  - [x] Na revisão semanal, a estrela de prioridade virou a missão "Prioridades da semana", nos dois apps. Falta conferir no celular, com o APK novo.
+  - [x] No celular: compartilhar, processar e concluir tarefa, com o XP conferido no Supabase em 26/12/2026.
+  - [ ] Conferir no celular o aviso de um lembrete de tarefa (há um marcado para 28/12/2026, 8h).
+  - [x] Na revisão semanal, a estrela de prioridade virou a missão "Prioridades da semana", nos dois apps. Falta conferir no celular.
 - Módulo `missoes`. Em 26/12/2026:
   - [x] Criar, acompanhar, concluir, abandonar e retomar missões nos dois apps, com etapas e objetivos opcionais. Sem migration nova. Fluxo conferido no desktop com um servidor de teste.
-  - [ ] Conferir a tela no celular; depende do APK novo (DEC-2026-12-26-05).
-- [x] Histórico de XP por atributo (N3), nos dois apps: tocar num atributo abre os lançamentos por dia, com o evento de origem. Fluxo conferido no desktop com um servidor de teste em 26/12/2026; falta conferir no celular, com o APK novo (DEC-2026-12-26-05).
+  - [ ] Conferir no celular a conclusão de uma missão e o XP dela. Criar e editar já foram conferidos em 26/12/2026.
+- [x] Histórico de XP por atributo (N3), nos dois apps: tocar num atributo abre os lançamentos por dia, com o evento de origem. Fluxo conferido no desktop com um servidor de teste em 26/12/2026 e no celular em 26/12/2026.
 - [x] Cache local e fila de saída no Android.
 
 **Saída:** você usa o app todos os dias para hábitos e tarefas, inclusive sem internet. Histórias N1–N3, H1–H3, G1–G5.
