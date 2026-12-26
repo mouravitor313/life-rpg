@@ -2,6 +2,7 @@ import { bodyDay, toKg } from '@life-rpg/module-corpo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as HealthConnect from 'react-native-health-connect';
+import { BodyHistory } from './BodyHistory';
 import { HISTORY_DAYS, isEmpty, readHealthConnect, type BodyKind, type BodyReading, type HealthStatus } from './healthConnect';
 import type { ModuleScreen } from './screens';
 
@@ -232,9 +233,14 @@ const styles = StyleSheet.create({
 
 export const bodyScreen: ModuleScreen = {
   describe: () => null,
-  Section() {
+  Section({ life }) {
     // Provisório até a [C05]: o aceite vale só enquanto o app está aberto e nenhuma leitura é gravada.
     const [since, setSince] = useState<string | null>(null);
-    return <Body since={since} onConsent={setSince} />;
+    return (
+      <>
+        <Body since={since} onConsent={setSince} />
+        <BodyHistory life={life} />
+      </>
+    );
   },
 };
