@@ -208,6 +208,9 @@ importers:
       '@life-rpg/module-missoes':
         specifier: workspace:*
         version: link:../../packages/modules/missoes
+      '@life-rpg/module-pessoas':
+        specifier: workspace:*
+        version: link:../../packages/modules/pessoas
       '@supabase/supabase-js':
         specifier: ^2.121.0
         version: 2.121.0
@@ -263,6 +266,9 @@ importers:
       '@life-rpg/module-missoes':
         specifier: workspace:*
         version: link:../../packages/modules/missoes
+      '@life-rpg/module-pessoas':
+        specifier: workspace:*
+        version: link:../../packages/modules/pessoas
       '@supabase/supabase-js':
         specifier: ^2.121.0
         version: 2.121.0
@@ -411,6 +417,22 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
 
   packages/modules/missoes:
+    dependencies:
+      '@life-rpg/core':
+        specifier: workspace:*
+        version: link:../../core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12)(terser@5.51.4))
+
+  packages/modules/pessoas:
     dependencies:
       '@life-rpg/core':
         specifier: workspace:*

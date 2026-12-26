@@ -96,7 +96,7 @@ apps/
 packages/
   core/           Núcleo: eventos, motor de XP, registro de módulos, schemas Zod
   data/           Acesso ao Supabase, cache local e fila de saída
-  modules/        Um pacote por subaplicativo (`habitos`, `gtd`, `missoes`, `financas` e `demo`, o molde)
+  modules/        Um pacote por subaplicativo (`habitos`, `gtd`, `missoes`, `financas`, `pessoas` e `demo`, o molde)
 supabase/
   migrations/     SQL versionado (núcleo e módulos)
 docs/             Arquitetura, roadmap, user stories, pesquisa e visão geral

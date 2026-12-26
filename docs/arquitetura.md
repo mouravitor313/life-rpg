@@ -147,6 +147,15 @@ Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico
 - `account_id` não tem chave estrangeira: cada tabela tem a sua fila, e o gasto feito sem internet pode chegar antes da conta nova.
 - Limite conhecido: gasto excluído num aparelho e corrigido em outro sem internet pode voltar à lista, com o evento desfeito.
 
+### Módulo `pessoas`
+
+- `pessoas_people` guarda o cadastro: nome, como conheci, datas importantes (o ano é opcional) e notas. Pessoa é arquivada, nunca apagada pelo app.
+- O histórico vem dos eventos `person.interaction`. O payload só leva `personId`, porque eventos não podem ser apagados; o schema recusa campo a mais.
+- O tipo da interação (encontro, ligação ou mensagem) fica em `pessoas_interactions`, na linha com o mesmo id do evento. A linha de uma interação desfeita continua na tabela; quem conta são os eventos.
+- Um toque registra; tocar de novo desfaz o registro de hoje, com `person.interaction-undone`. O id é derivado da pessoa, do tipo e do dia: vale uma interação de cada tipo por pessoa por dia.
+- XP: 10 em Vínculos por interação, até 50 por dia.
+- `pessoas_interactions.person_id` não tem chave estrangeira: as tabelas são enviadas em paralelo, e a interação pode chegar ao banco antes da pessoa.
+
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |
