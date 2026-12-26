@@ -48,7 +48,7 @@ Suspenso até segunda ordem (decisão de 26/12/2026; não fazer sem pedido expl�
 - Módulo `missoes`. Em 26/12/2026:
   - [x] Criar, acompanhar, concluir, abandonar e retomar missões nos dois apps, com etapas e objetivos opcionais. Sem migration nova. Fluxo conferido no desktop com um servidor de teste.
   - [ ] Conferir a tela no celular; depende do APK novo (DEC-2026-12-26-05).
-- [ ] Histórico de XP por atributo (N3).
+- [x] Histórico de XP por atributo (N3), nos dois apps: tocar num atributo abre os lançamentos por dia, com o evento de origem. Fluxo conferido no desktop com um servidor de teste em 26/12/2026; falta conferir no celular, com o APK novo (DEC-2026-12-26-05).
 - [x] Cache local e fila de saída no Android.
 
 **Saída:** você usa o app todos os dias para hábitos e tarefas, inclusive sem internet. Histórias N1–N3, H1–H3, G1–G5.
