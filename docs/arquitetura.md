@@ -156,6 +156,17 @@ Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico
 - XP: 10 em Vínculos por interação, até 50 por dia.
 - `pessoas_interactions.person_id` não tem chave estrangeira: as tabelas são enviadas em paralelo, e a interação pode chegar ao banco antes da pessoa.
 
+### Módulo `corpo`
+
+Contratos e motivos no [ADR](corpo/05-adr-contratos-e-vigor.md). O que já existe:
+
+- `corpo_weights` e `corpo_steps` guardam as medidas; `corpo_settings`, a meta de peso e o consentimento do Health Connect. Nos apps: `weights`, `steps` e `bodySettings`. Nenhuma medida vai em evento, log ou mensagem de erro.
+- Importar: `planImport` recebe o que está na tabela e o que foi lido, e devolve só os registros a gravar e os eventos a registrar. Repetir a leitura devolve listas vazias.
+- Digitar ou corrigir: `applyManual`. Excluir: `deleteRecord`, ou `deleteImported` quando o aviso vem da origem. Depois, `eventsFor` diz quais eventos criar ou anular.
+- Passos: `effectiveSteps` escolhe o total do dia. O digitado vence o do Health Connect, e é esse registro que vai para `eventsFor`.
+- Registro corrigido por você não muda mais com a importação, nem quando a origem o exclui.
+- Vários itens de uma vez: `group.saveMany`, uma gravação local e um envio. "Apagar os dados do Corpo": `group.removeAll(['bodySettings', 'weights', 'steps'])`, com os ajustes primeiro, para nada ser reimportado se parar no meio. Precisa de rede. `useLifeRpg.ts` ainda não expõe os dois.
+
 ## Módulos previstos
 
 | Módulo | O que guarda | Fonte de dados |

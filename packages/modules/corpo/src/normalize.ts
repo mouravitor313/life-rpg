@@ -2,7 +2,7 @@ import { DEFAULT_TIME_ZONE, localDay } from '@life-rpg/core'
 import type { z } from 'zod'
 import { recordId, stepsRecordId } from './ids.ts'
 import {
-  StepsRecordSchema, WalkRecordSchema, WeightRecordSchema,
+  parseSafely, StepsRecordSchema, WalkRecordSchema, WeightRecordSchema,
   type StepsRecord, type WalkRecord, type WeightRecord,
 } from './records.ts'
 
@@ -53,12 +53,7 @@ export interface NormalizeContext {
   now: Date
 }
 
-/** Valida sem levar o valor recusado para a mensagem de erro. */
-function build<S extends z.ZodType>(schema: S, input: z.input<S>): z.output<S> {
-  const parsed = schema.safeParse(input)
-  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Registro inválido.')
-  return parsed.data
-}
+const build = <S extends z.ZodType>(schema: S, input: z.input<S>) => parseSafely(schema, input)
 
 function fresh(now: Date) {
   return { correctedAt: null, deletedAt: null, updatedAt: now.toISOString(), revisions: [] }

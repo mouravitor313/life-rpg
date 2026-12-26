@@ -12,6 +12,7 @@
   "dependencies": {
     "@life-rpg/core": "workspace:*",
     "@life-rpg/data": "workspace:*",
+    "@life-rpg/module-corpo": "workspace:*",
     "@life-rpg/module-demo": "workspace:*",
     "@life-rpg/module-financas": "workspace:*",
     "@life-rpg/module-gtd": "workspace:*",

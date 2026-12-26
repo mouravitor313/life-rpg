@@ -11,6 +11,13 @@ const Instant = z.iso
 const Kg = z.number('Peso inválido.').positive('O peso precisa ser maior que zero.').max(1000, 'Peso alto demais.')
 const StepCount = z.number('Total de passos inválido.').int('Passos são um número inteiro.').min(0, 'Passos não podem ser negativos.')
 
+/** Valida sem levar o valor recusado, nem a lista de problemas, para a mensagem de erro. */
+export function parseSafely<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
+  const parsed = schema.safeParse(input)
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Registro inválido.')
+  return parsed.data
+}
+
 const base = {
   id: z.uuid(),
   source: z.enum(RECORD_SOURCES),
@@ -87,6 +94,8 @@ export const WalkRecordSchema = z
   .refine(externalIdMatchesSource, EXTERNAL_ID_ERROR)
   .refine(endsAfterStart, INTERVAL_ERROR)
 export type WalkRecord = z.infer<typeof WalkRecordSchema>
+
+export type BodyRecord = WeightRecord | StepsRecord | WalkRecord
 
 export const BodySettingsSchema = z.object({
   id: z.uuid(),
