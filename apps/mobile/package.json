@@ -1,0 +1,29 @@
+{
+  "name": "@life-rpg/mobile",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@life-rpg/core": "workspace:*",
+    "@life-rpg/module-demo": "workspace:*",
+    "@supabase/supabase-js": "^2.121.0",
+    "expo": "~58.1.5",
+    "expo-crypto": "~58.0.9",
+    "expo-sqlite": "~58.0.20",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-url-polyfill": "^4.0.0",
+    "@life-rpg/data": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "export:android": "expo export --platform android"
+  },
+  "private": true
+}

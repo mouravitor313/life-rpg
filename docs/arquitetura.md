@@ -1,0 +1,158 @@
+# Arquitetura
+
+Atualizado em 24/12/2026. Fontes e comparações em [pesquisa/stack.md](pesquisa/stack.md).
+
+## Resposta curta
+
+- **É viável** ter o app Android e o dashboard de desktop, com a mesma base de dados e boa parte do código em comum.
+- Tudo em **TypeScript**: Expo (React Native) no Android, React + Vite empacotado com Tauri 2 no Windows, e **Supabase** (Postgres, arquivos, login, tarefas agendadas) como fonte da verdade.
+- O sistema é um **núcleo pequeno** (eventos, motor de XP, missões) e **módulos** que se plugam nele. Cada subaplicativo novo é um módulo; o núcleo não muda.
+
+## Stack recomendada
+
+| Camada | Escolha | Por quê |
+|---|---|---|
+| Android | Expo SDK 58 (React Native 0.88), build de desenvolvimento | Única opção em TypeScript com módulos mantidos para Health Connect, alarmes, widget e "compartilhar para o app" |
+| Desktop | Vite + React + Tauri 2.13 | Leve, instalador para Windows, Rust já está instalado na máquina |
+| Banco | Supabase (Postgres) | Relacional, com arquivos, login, cron e cofre de segredos num serviço só, a custo zero |
+| Arquivos | Supabase Storage, buckets privados | PDFs e anexos; limite de 50 MB por arquivo e 1 GB no plano grátis |
+| Tarefas agendadas | `pg_cron` + Edge Functions | Coletor do Spotify e rotinas diárias sem servidor próprio |
+| Cache offline no Android | `expo-sqlite` + fila de saída | Registrar sem internet e enviar depois |
+| Saúde | `react-native-health-connect` 5.x | Passos, peso e treinos sem digitar |
+| Lembretes | `expo-notifications` com entrega `alarmClock` | Não é adiado pela economia de bateria do fabricante |
+| Monorepo | pnpm workspaces, Zod (Turborepo quando o build pesar) | Tipos e regras compartilhados entre os dois clientes |
+| Gráficos | Recharts; ECharts para heatmaps | Padrão do ecossistema React |
+
+**Segunda opção:** uma única aplicação React empacotada com Capacitor (Android) e Tauri (desktop). Entrega mais rápida, porque a interface é uma só, mas widget e Health Connect ficam em plugins de terceiros. Vale trocar se o widget for dispensável.
+
+**Descartadas:** Tauri também no Android (plugins móveis ainda em versão 0.x), Flutter e Kotlin Multiplatform (bons, mas fora do TypeScript), PocketBase (repositório arquivado em outubro/2026).
+
+## Componentes
+
+```
+ Android (Expo)                      Desktop (Tauri + React)
+ registro rápido, lembretes,         dashboard, gráficos, biblioteca,
+ Health Connect, widget              roadmaps, revisão semanal
+   | SQLite local + fila de saída       | sempre online
+   +---------------+--------------------+
+                   | HTTPS, sessão de um único usuário
+        +----------v-----------------------------------+
+        | Supabase                                     |
+        |  Postgres: eventos, XP, tabelas dos módulos  |
+        |  Storage:  PDFs e anexos (privado)           |
+        |  Auth:     1 conta, cadastro desligado       |
+        |  pg_cron -> Edge Functions                   |
+        |     spotify-poll   (a cada 10 min)           |
+        |     daily-tick     (sequências, decaimento)  |
+        |     ingest         (extrai texto de PDF/link)|
+        +----------------------+-----------------------+
+                               | OAuth, segredo só aqui
+                        API do Spotify
+```
+
+## Núcleo
+
+Três conceitos, e nada além disso:
+
+1. **Evento.** Tudo o que acontece vira uma linha em `events` (só inserção): `id` (UUID do cliente), `module`, `type`, `occurred_at`, `payload` (JSON validado por Zod), `source` (`manual`, `health-connect`, `spotify-api`, `import`).
+2. **Motor de XP.** Lê eventos e aplica as regras declaradas pelos módulos. O resultado vai para `xp_ledger` (`event_id`, `attribute`, `amount`, `rule`). Nível e atributos são sempre **calculados** a partir do ledger, então dá para mudar uma regra e recalcular tudo.
+3. **Missões.** `quests` e `quest_objectives`. Um objetivo é cumprido por um evento que casa com um filtro (por exemplo, "3 eventos `workout.completed` nesta semana"). Qualquer módulo pode gerar missões.
+
+O desenho de atributos, níveis e medalhas está em [sistema-rpg.md](sistema-rpg.md).
+
+## Contrato de módulo
+
+Cada subaplicativo é uma pasta em `packages/modules/<id>` que exporta um manifesto:
+
+```ts
+export const habitos = defineModule({
+  id: 'habitos',
+  version: '1.0.0',
+  migrations: './migrations',          // SQL próprio, tabelas com prefixo habitos_
+  events: { 'habit.checked': HabitChecked /* schema Zod */ },
+  xpRules: [
+    { on: 'habit.checked', attribute: 'disciplina', xp: (e) => 10 * e.payload.difficulty },
+  ],
+  questTemplates: [/* missões que o módulo sabe gerar */],
+  web: { routes, dashboardCards },     // telas do desktop
+  mobile: { screens, quickActions },   // telas e ações rápidas do Android
+  jobs: [/* tarefas agendadas, se houver */],
+})
+```
+
+Regras do contrato:
+- Um módulo **não importa outro**. Eles se enxergam só por eventos.
+- As tabelas do módulo guardam o estado dele; o evento é a ponte para XP e missões.
+- Ligar um módulo é acrescentá-lo a `modules.config.ts` e rodar as migrations. Desligar esconde as telas e para as regras, sem apagar dados.
+- Cada release pode trazer módulos novos sem tocar em `packages/core`.
+
+## Módulos previstos
+
+| Módulo | O que guarda | Fonte de dados |
+|---|---|---|
+| `habitos` | Hábitos, marcações, sequências | Manual |
+| `gtd` | Caixa de entrada, próximas ações, projetos, aguardando, algum dia, lembretes | Manual, compartilhar do Android |
+| `corpo` | Passos, caminhadas, peso, treinos, refeições | Health Connect + manual |
+| `financas` | Gastos, receitas, metas de poupança | Manual, importação de CSV |
+| `estudos` | Biblioteca (PDF, artigo, vídeo), roadmaps, mini-missões, sessões | Upload, link |
+| `carreira` | Marcos, competências, conquistas, metas | Manual |
+| `pessoas` | Contatos, interações, lembrete de manter contato | Manual |
+| `midia` | Livros, filmes, séries, progresso, notas | Manual |
+| `notas` | Anotações em markdown ligadas a qualquer item | Manual |
+| `spotify` | Plays, catálogo local, rankings | API + exportação de histórico |
+
+## Sincronização
+
+Sem motor de sync no início: para uma pessoa com dois aparelhos ele traz mais risco do que resolve.
+
+- **Desktop:** sempre online, lê e grava direto no Supabase.
+- **Android:** grava primeiro no SQLite local e numa fila de saída; quando há rede, envia por upsert. O UUID vem do cliente, então reenviar não duplica.
+- **Conflito:** a última escrita vence. Eventos nunca são editados, só inseridos, o que elimina quase todos os conflitos.
+- **Se o offline virar dor:** migrar o Android para PowerSync, que já tem SDK estável para React Native.
+
+## Segurança
+
+"Sem autenticação" aqui significa sem tela de cadastro, não sem proteção. O mínimo que é de fato seguro:
+
+1. **Uma conta** no Supabase Auth, com cadastro de novos usuários **desligado**. Você entra uma vez em cada aparelho. Hoje a sessão fica no armazenamento local de cada app, sem cifra; a meta é movê-la para o cofre do sistema (`expo-secure-store` no Android, cofre do Windows no desktop).
+2. **RLS em todas as tabelas**, com política "só o dono lê e escreve". Buckets de arquivos privados, acessados por URL assinada.
+3. **Clientes só com a chave publicável.** A chave secreta do Supabase e os segredos do Spotify ficam nos segredos das Edge Functions. Nada disso vai no APK nem no Git.
+4. **Backup:** o plano grátis não tem backup automático. Um `pg_dump` semanal agendado no PC, cifrado, mais a exportação dos arquivos.
+5. Uma chave fixa embutida no APK seria mais fraca do que isso e foi descartada.
+
+## Spotify
+
+Detalhes em [pesquisa/spotify.md](pesquisa/spotify.md). O que molda o desenho:
+
+- **Fluxo:** Authorization Code com segredo, feito por uma Edge Function. Os aplicativos nunca veem o token. O endereço de retorno é o HTTPS da própria função.
+- **Coleta:** `recently-played` devolve só as 50 últimas faixas e não traz podcasts nem tempo ouvido. O coletor roda a cada 10 minutos, com cursor no último `played_at`.
+- **Tabela de plays:** só inserção, chave única `(track_id, played_at)`, coluna `source`.
+- **Histórico antigo:** vem da exportação "Extended streaming history" da página de privacidade, que traz o tempo ouvido de verdade. **Peça a exportação já**; pode levar até 30 dias.
+- **Reautorização a cada 180 dias:** desde junho/2026 o refresh token expira 180 dias após o login, sem renovação. O app guarda a data e avisa com dez dias de antecedência (vira uma missão).
+- **Exige Spotify Premium** na conta dona do app.
+- **Gêneros, audio-features e popularidade não estão mais disponíveis.** Os rankings usam só plays, faixas, álbuns e artistas.
+- O módulo fica atrás de uma interface própria: a API mudou cinco vezes em 2026.
+
+### Risco de termos de uso
+
+A política de desenvolvedor do Spotify (item III.13, vigente em 07/01/2027) proíbe "analisar o conteúdo do Spotify" e criar métricas de audiência derivadas, e os termos proíbem guardar esse conteúdo indefinidamente. Um ranking pessoal esbarra na letra dessas cláusulas. Projetos abertos fazem isso há anos, mas o Spotify pode revogar o app. Duas formas de reduzir o risco:
+
+- Basear os rankings na **exportação de privacidade** (são os seus dados pessoais, fora da API) e usar a API só para manter o histórico em dia.
+- Manter o app privado, sem distribuir, com atribuição e link para o Spotify nas telas.
+
+Aceitar ou não esse risco é decisão sua (ver abaixo).
+
+## Decisões pendentes
+
+1. ~~Stack~~: decidida em 24/12/2026, Expo + Tauri + Supabase.
+2. ~~Supabase~~: projeto `life-rpg` criado em 24/12/2026 na organização pessoal, plano grátis, região `sa-east-1`.
+3. **Spotify:** aceitar o risco de termos descrito acima.
+4. **Nome** do projeto (`life-rpg` é provisório).
+
+## Riscos conhecidos
+
+- Duas interfaces (React Native e web) para manter; a lógica é compartilhada, as telas não.
+- `expo-widgets` no Android é recente (SDK 58); o widget fica para o fim do roadmap.
+- `react-native-health-connect` 6 exige React Native 0.89 (SDK 59, ainda em beta); fixar a linha 5.x.
+- Plano grátis do Supabase pausa o projeto após 1 semana sem atividade. O coletor deve mantê-lo ativo, mas isso não foi confirmado.
+- JDK e Android SDK ainda não estão instalados nesta máquina.

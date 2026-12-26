@@ -1,0 +1,28 @@
+# AGENTS.md — life-rpg
+
+App pessoal de um usuário só (desktop + Android + Supabase). Regras do portfólio em `..\AGENTS.md`; em conflito, este arquivo vence.
+
+## Antes de codar
+- Leia `docs/arquitetura.md` (contrato de módulo) e a fase atual em `docs/roadmap.md`.
+- Idioma: documentação e textos de interface em português; identificadores de código em inglês.
+
+## Regras
+- **Módulos não se importam entre si.** Um módulo fala com o resto só por eventos (`packages/core`). Dependência direta entre `packages/modules/*` é erro.
+- **XP só nasce de evento.** Nenhuma tela grava XP direto; ela emite um evento e o motor pontua.
+- **Toda tabela nova tem RLS ligado** e política restrita ao dono, na mesma migration que cria a tabela.
+- **Segredos nunca nos clientes.** Client secret e refresh token do Spotify e a chave secreta do Supabase vivem só nas Edge Functions. Nada de `.env*` no Git.
+- **Dados do Spotify não vão para assistente de IA.** Os termos do Spotify proíbem colar respostas da API em ferramenta de IA. Para testes, use fixtures sintéticas em `packages/modules/spotify/fixtures/`.
+- **Registros criados no Android levam UUID gerado no cliente** e são gravados por upsert idempotente.
+- Identidade visual original: não copiar nome, arte, fontes nem telas de jogos existentes.
+
+## Comandos
+Na raiz, com pnpm:
+- `pnpm install`: dependências de todo o monorepo.
+- `pnpm test`: testes (hoje, o núcleo).
+- `pnpm typecheck`: tipos em todos os pacotes.
+- `pnpm dev:desktop`: dashboard no navegador, em http://localhost:5173.
+- `pnpm --filter @life-rpg/desktop tauri dev`: dashboard na janela do Tauri.
+- `pnpm --filter @life-rpg/mobile export:android`: empacota o JavaScript do Android (não exige JDK).
+- `pnpm --filter @life-rpg/mobile android`: gera e instala o APK (exige JDK e Android SDK).
+
+Antes de entregar: `pnpm typecheck` e `pnpm test` passando.

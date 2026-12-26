@@ -1,0 +1,121 @@
+# User stories e fluxos
+
+Formato: a história, depois o fluxo em passos e o evento que ela emite (é o evento que gera XP e avança missões). "Fase" aponta para [roadmap.md](roadmap.md).
+
+## Núcleo (Fase 1)
+
+**N1. Ver meu personagem.** Quero abrir o app e ver nível, atributos e missões ativas, para saber onde estou.
+- Fluxo: abrir → tela inicial com nível, sete atributos em barras, missões do dia, últimos eventos.
+
+**N2. Criar uma missão.** Quero criar uma missão com objetivos, para transformar uma meta em etapas.
+- Fluxo: Nova missão → tipo e atributo → objetivos (cada um com um filtro de evento ou marcação manual) → objetivos opcionais → prazo.
+- Evento: `quest.created`; ao concluir, `quest.completed`.
+
+**N3. Ver o que me rendeu XP.** Quero o histórico de XP, para confiar nos números.
+- Fluxo: tocar num atributo → lista de lançamentos com o evento de origem.
+
+**N4. Percentual de conclusão.** Quero uma tela de 100% do período, para ver o todo.
+
+## Hábitos (Fase 1)
+
+**H1. Marcar um hábito em um toque.** No Android, quero marcar da tela inicial ou da notificação.
+- Fluxo: notificação no horário → botão "Feito" → grava local → envia quando houver rede.
+- Evento: `habit.checked`.
+
+**H2. Criar hábito.** Nome, frequência (diária, dias da semana, N por semana), horário do lembrete, dificuldade, atributo.
+
+**H3. Ver sequências.** No desktop, um mapa de calor do ano por hábito.
+
+## GTD (Fase 1)
+
+**G1. Capturar sem pensar.** Quero jogar qualquer coisa na caixa de entrada em dois toques, inclusive compartilhando um link de outro app.
+- Fluxo: botão flutuante ou "Compartilhar → life-rpg" → texto → salvo na caixa de entrada.
+- Evento: `inbox.captured`.
+
+**G2. Processar a caixa de entrada.** Para cada item: é acionável? Não → lixo, referência (vira nota ou item da biblioteca) ou algum dia. Sim → menos de 2 minutos? faça; senão vira próxima ação (com contexto), projeto, aguardando ou agenda com lembrete.
+- Evento: `inbox.processed`; ao zerar, `inbox.zero`.
+
+**G3. Próximas ações por contexto.** Listas "computador", "rua", "casa", "ligações".
+- Evento: `task.completed`.
+
+**G4. Lembretes.** Data e hora, com repetição; a notificação chega mesmo com economia de bateria.
+
+**G5. Revisão semanal guiada.** Um roteiro: zerar caixa de entrada, revisar projetos, aguardando, algum dia, e escolher as missões da semana.
+- Evento: `review.weekly.completed`.
+
+## Corpo (Fase 2)
+
+**C1. Passos e caminhadas automáticos.** Quero que os passos e as caminhadas venham do Health Connect, sem digitar.
+- Fluxo: permissão uma vez → sincronização em segundo plano (a cada 15 min ou mais, e ao abrir o app).
+- Eventos: `steps.daily`, `walk.completed`.
+
+**C2. Peso.** Da balança via Health Connect ou digitado; gráfico com média móvel e a meta.
+- Evento: `weight.logged`.
+
+**C3. Treino de academia.** Escolho o treino do dia, registro séries, carga e repetições; o app mostra o que fiz da última vez.
+- Evento: `workout.completed`.
+
+**C4. Alimentação.** Registro leve: refeição, foto opcional, nota de 1 a 3 de qualidade; calorias são opcionais.
+- Evento: `meal.logged`.
+
+## Finanças (Fase 3)
+
+**F1. Lançar um gasto em segundos.** Valor, categoria, conta.
+- Evento: `expense.logged`.
+
+**F2. Orçamento mensal por categoria.** Barras de gasto contra o limite.
+- Evento no fim do mês: `budget.month.closed` (rende medalha).
+
+**F3. Metas de poupança.** "Cofrinhos" com valor-alvo e prazo; cada aporte avança a missão.
+- Evento: `savings.deposit`.
+
+**F4. Importar extrato em CSV**, com regras de categorização.
+
+## Estudos e biblioteca (Fase 4)
+
+**E1. Guardar material.** Subo um PDF ou colo o link de um artigo ou vídeo, e ele entra na biblioteca com título, tipo e texto extraído.
+- Fluxo: upload ou link → função `ingest` extrai título e sumário → item na biblioteca.
+- Evento: `library.item.added`.
+
+**E2. Gerar o roadmap de um material.** A partir do sumário do PDF, dos capítulos do vídeo ou de seções que eu defino, o app cria uma missão com uma mini-missão por parte.
+- Fluxo: item → "Criar roadmap" → revisar as etapas sugeridas → confirmar.
+
+**E3. Estudar e marcar progresso.** Inicio uma sessão cronometrada ligada a uma etapa; ao terminar, marco a etapa e escrevo uma nota.
+- Eventos: `study.session.completed`, `roadmap.step.completed`.
+
+**E4. Roadmap de aprendizado por tema.** Um grafo de tópicos (por exemplo, "Market making") que junta vários materiais.
+
+## Notas (Fase 4)
+
+**NT1. Anotar em qualquer lugar.** Notas em markdown ligadas a um material, missão, pessoa ou livro, com busca.
+
+## Carreira (Fase 4)
+
+**CA1. Registrar conquistas.** Entregas, promoções, certificações, com data e evidência.
+- Evento: `career.milestone`.
+
+**CA2. Mapa de competências.** Cada competência tem nível e está ligada a roadmaps de estudo.
+
+## Spotify (Fase 5)
+
+**S1. Conectar a conta.** No desktop, "Conectar Spotify" abre o login; o token fica só no servidor.
+
+**S2. Importar meu histórico.** Envio os arquivos da exportação de privacidade e o app importa sem duplicar.
+
+**S3. Ver rankings.** Top faixas, artistas e álbuns por semana, mês, ano e todo o período; horas ouvidas; mapa de calor por hora e dia.
+
+**S4. Ser avisado para reconectar.** Dez dias antes de o acesso expirar (180 dias), recebo uma missão "Reconectar o Spotify".
+
+## Mídia (Fase 6)
+
+**M1. Acompanhar livros, filmes e séries.** Estados "quero", "em andamento", "concluído"; progresso por página ou episódio; nota e resenha.
+- Eventos: `media.progress`, `media.finished`.
+
+## Pessoas (Fase 6)
+
+**P1. Cadastrar pessoas.** Nome, como conheci, datas importantes, notas.
+
+**P2. Registrar interações.** "Almocei com Fulano", em um toque.
+- Evento: `person.interaction`.
+
+**P3. Manter contato.** Defino a frequência por pessoa; o app gera a missão de contato quando o prazo vence.

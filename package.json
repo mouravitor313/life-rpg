@@ -1,0 +1,12 @@
+{
+  "name": "life-rpg",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm -r --if-present build",
+    "dev:desktop": "pnpm --filter @life-rpg/desktop dev"
+  }
+}

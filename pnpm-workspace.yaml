@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+  - packages/*
+  - packages/modules/*
+minimumReleaseAgeExclude:
+  - vite@8.4.6
