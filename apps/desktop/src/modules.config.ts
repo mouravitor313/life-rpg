@@ -2,7 +2,7 @@ import { createRegistry } from '@life-rpg/core'
 import { bodySettingsTable, corpo, stepsTable, weightsTable } from '@life-rpg/module-corpo'
 import { demo } from '@life-rpg/module-demo'
 import { estudos, libraryTable } from '@life-rpg/module-estudos'
-import { accountsTable, budgetsTable, expensesTable, financas } from '@life-rpg/module-financas'
+import { accountsTable, budgetsTable, depositsTable, expensesTable, financas, goalsTable } from '@life-rpg/module-financas'
 import { gtd, gtdTable } from '@life-rpg/module-gtd'
 import { habitos, habitsTable } from '@life-rpg/module-habitos'
 import { missoes, questsTable } from '@life-rpg/module-missoes'
@@ -19,6 +19,8 @@ export const tables = {
   accounts: accountsTable,
   expenses: expensesTable,
   budgets: budgetsTable,
+  goals: goalsTable,
+  deposits: depositsTable,
   people: peopleTable,
   interactions: interactionsTable,
   weights: weightsTable,

@@ -150,6 +150,13 @@ Leitura: `life.events` traz os eventos que valem; `life.history()`, o histórico
 - Fechar o mês é um toque, depois que ele acaba, e registra `budget.month.closed` com o mês e duas contagens: categorias com limite e quantas ficaram dentro. O evento não leva valores nem nomes de categoria. O id vem do mês, então fechar duas vezes, ou em dois aparelhos, não duplica.
 - XP: 100 em Riqueza se todas as categorias com limite ficaram dentro dele; senão, o mês fecha sem XP. Categoria sem limite não conta.
 - **Gasto lançado, corrigido ou excluído depois do fechamento:** as barras e os totais mudam na hora; o evento e o XP, não. Se o resultado seria outro, a tela avisa e oferece "Refazer fechamento", que desfaz o anterior (`budget.month.reopened`) e registra um novo, com id derivado do número de vezes já desfeitas.
+- **Metas de poupança:** `financas_goals` guarda nome, valor-alvo e prazo; `financas_deposits`, os aportes. O progresso não é gravado: é a soma dos aportes.
+- O evento `savings.deposit` leva **só os ids** do aporte e da meta, e tem o id do próprio aporte: tocar duas vezes ou reenviar não duplica. O aporte não muda de meta.
+- XP: 20 em Riqueza por aporte, qualquer que seja o valor, até 60 por dia (`SAVINGS_XP` e `SAVINGS_DAILY_CAP`). O dia do teto é o do registro, não o informado no aporte.
+- Corrigir um aporte muda o progresso, não o XP. Excluir preenche `deleted_at` e registra `savings.deposit-removed`, que desfaz o evento: saem o progresso e o XP.
+- Meta é encerrada (`closed_at`), nunca apagada: sai da lista ativa e não recebe aportes. Aportes e XP ficam, e dá para reabrir. Encerrar não gera evento.
+- `goal_id` não tem chave estrangeira, pelo mesmo motivo de `account_id`. Aporte sem meta neste aparelho fica fora da tela até ela chegar.
+- Limites conhecidos: não há retirada; missão já concluída com a ajuda de um aporte excluído continua concluída; aporte excluído num aparelho e corrigido em outro sem internet pode voltar, com o evento desfeito.
 
 ### Módulo `pessoas`
 
