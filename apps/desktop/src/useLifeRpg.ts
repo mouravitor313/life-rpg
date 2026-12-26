@@ -74,7 +74,7 @@ export function useEvents(client: SupabaseClient, userId: string) {
           source: 'manual',
         })
         setSync(result.error === null ? 'em dia' : 'offline')
-        setError(null)
+        setError(result.ledgerError)
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
       }

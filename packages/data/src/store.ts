@@ -1,10 +1,20 @@
-import type { LifeEvent, ModuleRegistry } from '@life-rpg/core'
+import { scoreEvents, type LifeEvent, type ModuleRegistry, type XpEntry } from '@life-rpg/core'
+import { diffLedger } from './ledger.ts'
 import { createOutbox, readJson, type FlushResult, type KeyValueStore } from './outbox.ts'
 
 /** O que a loja precisa do servidor. A implementação real está em `remote.ts`. */
 export interface EventRemote {
   list(): Promise<LifeEvent[]>
   push(events: LifeEvent[]): Promise<void>
+  listLedger(): Promise<XpEntry[]>
+  /** Grava ou corrige lançamentos, pela chave (evento, regra). */
+  upsertLedger(entries: XpEntry[]): Promise<void>
+  removeLedger(entries: XpEntry[]): Promise<void>
+}
+
+export interface RecordResult extends FlushResult {
+  /** O evento foi salvo, mas o XP não chegou ao `xp_ledger`; o próximo sync corrige. */
+  ledgerError: string | null
 }
 
 export interface SyncResult extends FlushResult {
@@ -17,8 +27,8 @@ export interface EventStore {
   events(): LifeEvent[]
   pendingCount(): number
   /** Valida, grava localmente e tenta enviar. Lança erro se o evento for inválido. */
-  record(event: LifeEvent): Promise<FlushResult>
-  /** Envia a fila e baixa o estado do servidor. */
+  record(event: LifeEvent): Promise<RecordResult>
+  /** Envia a fila, baixa o estado do servidor e acerta o `xp_ledger` com as regras atuais. */
   sync(): Promise<SyncResult>
   /** Apaga cache e fila locais (ao sair da conta). */
   clear(): void
@@ -48,6 +58,15 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
     )
   }
 
+  async function ledgerStep(step: () => Promise<void>): Promise<string | null> {
+    try {
+      await step()
+      return null
+    } catch (e) {
+      return `XP não gravado no banco: ${e instanceof Error ? e.message : String(e)}`
+    }
+  }
+
   return {
     events: merged,
     pendingCount: () => outbox.pending().length,
@@ -56,14 +75,24 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
       const checked = registry.validate(event)
       if (!checked.ok) throw new Error(checked.error)
       outbox.enqueue(checked.event)
+      const queued = outbox.pending()
       const result = await outbox.flush()
-      if (result.error === null) {
-        // Enviado: passa a fazer parte do cache, para continuar visível sem rede.
-        const sent = new Map(cached().map((e) => [e.id, e]))
-        sent.set(checked.event.id, checked.event)
-        kv.setItem(cacheKey, JSON.stringify([...sent.values()]))
-      }
-      return result
+      const stillPending = new Set(outbox.pending().map((e) => e.id))
+      const sent = queued.filter((e) => !stillPending.has(e.id))
+      if (sent.length === 0) return { ...result, ledgerError: null }
+
+      // Enviados (inclusive os que esperavam na fila): entram no cache, para continuar visíveis.
+      const known = new Map(cached().map((e) => [e.id, e]))
+      for (const e of sent) known.set(e.id, e)
+      const events = [...known.values()]
+      kv.setItem(cacheKey, JSON.stringify(events))
+
+      // Pontua com o histórico todo, por causa do teto diário, mas grava só o que é novo.
+      const sentIds = new Set(sent.map((e) => e.id))
+      const entries = scoreEvents(events, registry).filter((e) => sentIds.has(e.eventId))
+      const ledgerError =
+        entries.length === 0 ? null : await ledgerStep(() => remote.upsertLedger(entries))
+      return { ...result, ledgerError }
     },
 
     async sync() {
@@ -71,7 +100,12 @@ export function createEventStore({ remote, kv, registry, namespace }: EventStore
       try {
         const remoteEvents = await remote.list()
         kv.setItem(cacheKey, JSON.stringify(remoteEvents))
-        return { ...flushed, online: true }
+        const ledgerError = await ledgerStep(async () => {
+          const diff = diffLedger(remoteEvents, await remote.listLedger(), registry)
+          if (diff.upsert.length > 0) await remote.upsertLedger(diff.upsert)
+          if (diff.remove.length > 0) await remote.removeLedger(diff.remove)
+        })
+        return { ...flushed, online: true, error: flushed.error ?? ledgerError }
       } catch (e) {
         return {
           ...flushed,

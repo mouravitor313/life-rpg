@@ -55,7 +55,7 @@ Atualizado em 24/12/2026. Fontes e comparações em [pesquisa/stack.md](pesquisa
 Três conceitos, e nada além disso:
 
 1. **Evento.** Tudo o que acontece vira uma linha em `events` (só inserção): `id` (UUID do cliente), `module`, `type`, `occurred_at`, `payload` (JSON validado por Zod), `source` (`manual`, `health-connect`, `spotify-api`, `import`).
-2. **Motor de XP.** Lê eventos e aplica as regras declaradas pelos módulos. O resultado vai para `xp_ledger` (`event_id`, `attribute`, `amount`, `rule`). Nível e atributos são sempre **calculados** a partir do ledger, então dá para mudar uma regra e recalcular tudo.
+2. **Motor de XP.** Lê eventos e aplica as regras declaradas pelos módulos. O resultado vai para `xp_ledger` (`event_id`, `attribute`, `amount`, `rule`). Nível e atributos são sempre **calculados** a partir do ledger, então dá para mudar uma regra e recalcular tudo. Cada aparelho grava o XP ao enviar um evento e, a cada sincronização, corrige o ledger conforme as regras atuais. Ele não apaga lançamentos de tipos de evento que não conhece (módulo desligado ou app desatualizado). Ao mudar o valor de uma regra, atualize os dois apps: versões diferentes regravam o valor uma da outra.
 3. **Missões.** `quests` e `quest_objectives`. Um objetivo é cumprido por um evento que casa com um filtro (por exemplo, "3 eventos `workout.completed` nesta semana"). Qualquer módulo pode gerar missões.
 
 O desenho de atributos, níveis e medalhas está em [sistema-rpg.md](sistema-rpg.md).
@@ -140,13 +140,13 @@ A política de desenvolvedor do Spotify (item III.13, vigente em 07/01/2027) pro
 - Basear os rankings na **exportação de privacidade** (são os seus dados pessoais, fora da API) e usar a API só para manter o histórico em dia.
 - Manter o app privado, sem distribuir, com atribuição e link para o Spotify nas telas.
 
-Aceitar ou não esse risco é decisão sua (ver abaixo).
+Risco aceito em 26/12/2026 (DEC-2026-12-26-04).
 
 ## Decisões pendentes
 
 1. ~~Stack~~: decidida em 24/12/2026, Expo + Tauri + Supabase.
 2. ~~Supabase~~: projeto `life-rpg` criado em 24/12/2026 na organização pessoal, plano grátis, região `sa-east-1`.
-3. **Spotify:** aceitar o risco de termos descrito acima.
+3. ~~Spotify~~: risco de termos aceito em 26/12/2026 (DEC-2026-12-26-04).
 4. **Nome** do projeto (`life-rpg` é provisório).
 
 ## Riscos conhecidos

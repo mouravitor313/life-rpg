@@ -21,7 +21,9 @@ Falta:
 - [ ] Criar os buckets privados quando o módulo de estudos chegar.
 - [x] Login nos dois apps e gravação de eventos reais, com cache local e fila de saída (`packages/data`, 10 testes). Feito em 24/12/2026.
 - [x] Teste de ponta a ponta com a conta real: login no desktop e no celular e sincronização entre os dois. Feito em 26/12/2026.
-- [ ] Guardar a sessão no cofre do sistema (hoje fica no armazenamento local do app, sem cifra) e gravar o `xp_ledger` no banco (hoje o XP é calculado em cada aparelho a partir dos eventos).
+- [ ] Guardar a sessão no cofre do sistema (hoje fica no armazenamento local do app, sem cifra).
+- [x] Gravar o `xp_ledger` no banco (`packages/data/src/ledger.ts`). Conferido com a conta real pelo desktop em 26/12/2026.
+- [ ] Reinstalar o APK no celular com a gravação do `xp_ledger`. Adiado em 26/12/2026: primeiro mais funcionalidades, depois um APK novo (DEC-2026-12-26-05).
 - [x] JDK 17 e Android SDK (`C:\Android\Sdk`) instalados; APK de release arm64 instalado por USB no Galaxy S24 em 26/12/2026; abre na tela de login.
 - [ ] Instalador do desktop.
 

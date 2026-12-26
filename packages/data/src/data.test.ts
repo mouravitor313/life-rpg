@@ -1,4 +1,4 @@
-import { createRegistry, defineModule, type LifeEvent } from '@life-rpg/core'
+import { createRegistry, defineModule, type LifeEvent, type XpEntry, type XpRule } from '@life-rpg/core'
 import { describe, expect, it } from 'vitest'
 import { createEventStore, createOutbox, type EventRemote, type KeyValueStore } from './index.ts'
 
@@ -23,7 +23,9 @@ function event(occurredAt = '2026-12-24T12:00:00.000Z'): LifeEvent {
 /** Servidor falso: guarda por id (como o upsert que ignora repetidos) e pode ficar offline. */
 function fakeRemote() {
   const rows = new Map<string, LifeEvent>()
-  const state = { offline: false, pushes: 0 }
+  const ledger = new Map<string, XpEntry>()
+  const state = { offline: false, ledgerDown: false, pushes: 0, ledgerWrites: 0 }
+  const key = (e: XpEntry) => `${e.eventId}|${e.rule}`
   const remote: EventRemote = {
     async list() {
       if (state.offline) throw new Error('sem rede')
@@ -34,13 +36,32 @@ function fakeRemote() {
       state.pushes++
       for (const e of events) if (!rows.has(e.id)) rows.set(e.id, e)
     },
+    async listLedger() {
+      if (state.offline || state.ledgerDown) throw new Error('sem ledger')
+      return [...ledger.values()]
+    },
+    async upsertLedger(entries) {
+      if (state.offline || state.ledgerDown) throw new Error('sem ledger')
+      state.ledgerWrites++
+      for (const e of entries) {
+        if (!rows.has(e.eventId)) throw new Error('viola a chave estrangeira')
+        ledger.set(key(e), e)
+      }
+    },
+    async removeLedger(entries) {
+      state.ledgerWrites++
+      for (const e of entries) ledger.delete(key(e))
+    },
   }
-  return { remote, rows, state }
+  return { remote, rows, ledger, state }
 }
 
-const registry = createRegistry([
-  defineModule({ id: 't', version: '0', events: { 't.done': { safeParse: (v: unknown) => ({ success: true, data: v }) } as never }, xpRules: [] }),
-])
+const registryWith = (xpRules: XpRule[]) =>
+  createRegistry([
+    defineModule({ id: 't', version: '0', events: { 't.done': { safeParse: (v: unknown) => ({ success: true, data: v }) } as never }, xpRules }),
+  ])
+const registry = registryWith([])
+const capped = registryWith([{ id: 'r', on: 't.done', attribute: 'mente', xp: () => 10, dailyCap: 15 }])
 
 describe('fila de saída', () => {
   it('mantém os eventos quando o envio falha e envia depois', async () => {
@@ -159,5 +180,88 @@ describe('loja de eventos', () => {
     u1.clear()
     expect(u1.events()).toEqual([])
     expect(u2.events()).toHaveLength(1)
+  })
+})
+
+describe('ledger de XP', () => {
+  const open = (r: ReturnType<typeof fakeRemote>, reg = capped, kv = memoryKv()) =>
+    createEventStore({ remote: r.remote, kv, registry: reg, namespace: 'u1' })
+  const amounts = (r: ReturnType<typeof fakeRemote>) => [...r.ledger.values()].map((e) => e.amount)
+
+  it('grava o XP junto com o evento, respeitando o teto diário', async () => {
+    const r = fakeRemote()
+    const store = open(r)
+    await store.record(event('2026-12-24T12:00:00.000Z'))
+    await store.record(event('2026-12-24T13:00:00.000Z'))
+    await store.record(event('2026-12-24T14:00:00.000Z'))
+    expect(amounts(r)).toEqual([10, 5])
+  })
+
+  it('preenche o ledger de eventos antigos e não regrava o que já está certo', async () => {
+    const r = fakeRemote()
+    const old = event()
+    r.rows.set(old.id, old)
+    const store = open(r)
+    expect((await store.sync()).error).toBeNull()
+    expect(amounts(r)).toEqual([10])
+    expect(r.state.ledgerWrites).toBe(1)
+    await store.sync()
+    expect(r.state.ledgerWrites).toBe(1)
+  })
+
+  it('evento que chega atrasado redistribui o teto do dia', async () => {
+    const r = fakeRemote()
+    const store = open(r)
+    await store.record(event('2026-12-24T13:00:00.000Z'))
+    await store.record(event('2026-12-24T14:00:00.000Z'))
+    const late = event('2026-12-24T12:00:00.000Z')
+    r.rows.set(late.id, late)
+    await store.sync()
+    expect(amounts(r).reduce((a, b) => a + b, 0)).toBe(15)
+    expect(r.ledger.get(`${late.id}|t/r`)?.amount).toBe(10)
+  })
+
+  it('mudar ou remover uma regra recalcula o histórico', async () => {
+    const r = fakeRemote()
+    await open(r).record(event())
+    await open(r, registryWith([{ id: 'r', on: 't.done', attribute: 'vigor', xp: () => 30 }])).sync()
+    expect([...r.ledger.values()]).toMatchObject([{ attribute: 'vigor', amount: 30 }])
+    await open(r, registry).sync()
+    expect(r.ledger.size).toBe(0)
+  })
+
+  it('não apaga XP de evento ou módulo que este aparelho não conhece', async () => {
+    const r = fakeRemote()
+    const foreign = { ...event(), module: 'novo', type: 'novo.feito' }
+    r.rows.set(foreign.id, foreign)
+    const entry = { rule: 'novo/x', attribute: 'vigor', amount: 7, occurredAt: foreign.occurredAt } as const
+    r.ledger.set('a', { ...entry, eventId: foreign.id })
+    r.ledger.set('b', { ...entry, eventId: 'ainda-nao-listado' })
+    await open(r).sync()
+    expect(r.ledger.size).toBe(2)
+  })
+
+  it('falha do ledger não perde o evento e o próximo sync corrige', async () => {
+    const r = fakeRemote()
+    const store = open(r)
+    r.state.ledgerDown = true
+    const result = await store.record(event())
+    expect(result).toMatchObject({ sent: 1, pending: 0, error: null })
+    expect(result.ledgerError).toContain('sem ledger')
+    expect(await store.sync()).toMatchObject({ online: true, error: expect.stringContaining('sem ledger') })
+    r.state.ledgerDown = false
+    expect((await store.sync()).error).toBeNull()
+    expect(amounts(r)).toEqual([10])
+  })
+
+  it('ao voltar a rede, registrar um evento mantém visível e pontua o que estava na fila', async () => {
+    const r = fakeRemote()
+    const store = open(r)
+    r.state.offline = true
+    await store.record(event('2026-12-23T12:00:00.000Z'))
+    r.state.offline = false
+    await store.record(event('2026-12-24T12:00:00.000Z'))
+    expect(store.events()).toHaveLength(2)
+    expect(amounts(r)).toEqual([10, 10])
   })
 })
