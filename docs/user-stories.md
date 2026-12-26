@@ -20,7 +20,7 @@ Formato: a história, depois o fluxo em passos e o evento que ela emite (é o ev
 
 **H1. Marcar um hábito em um toque.** No Android, quero marcar da tela inicial ou da notificação.
 - Fluxo: notificação no horário → botão "Feito" → grava local → envia quando houver rede.
-- Evento: `habit.checked`.
+- Evento: `habit.checked`; para desfazer a marcação do dia, tocar de novo (`habit.unchecked`).
 
 **H2. Criar hábito.** Nome, frequência (diária, dias da semana, N por semana), horário do lembrete, dificuldade, atributo.
 

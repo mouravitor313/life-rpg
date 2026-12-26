@@ -58,6 +58,8 @@ Três conceitos, e nada além disso:
 2. **Motor de XP.** Lê eventos e aplica as regras declaradas pelos módulos. O resultado vai para `xp_ledger` (`event_id`, `attribute`, `amount`, `rule`). Nível e atributos são sempre **calculados** a partir do ledger, então dá para mudar uma regra e recalcular tudo. Cada aparelho grava o XP ao enviar um evento e, a cada sincronização, corrige o ledger conforme as regras atuais. Ele não apaga lançamentos de tipos de evento que não conhece (módulo desligado ou app desatualizado). Ao mudar o valor de uma regra, atualize os dois apps: versões diferentes regravam o valor uma da outra.
 3. **Missões.** `quests` e `quest_objectives`. Um objetivo é cumprido por um evento que casa com um filtro (por exemplo, "3 eventos `workout.completed` nesta semana"). Qualquer módulo pode gerar missões.
 
+**Desfazer** também é um evento: o que traz `payload.undoes` anula o evento com aquele id, do mesmo módulo. `effectiveEvents` tira os dois, e só o resultado chega às telas, às missões e ao motor de XP.
+
 O desenho de atributos, níveis e medalhas está em [sistema-rpg.md](sistema-rpg.md).
 
 ## Contrato de módulo
@@ -92,7 +94,9 @@ Regras do contrato:
 - `habitos_habits` guarda só o cadastro. As marcações são os eventos `habit.checked`; sequências e mapa do ano são calculados a partir deles.
 - O id do evento é derivado do hábito e do dia: marcar duas vezes, ou em dois aparelhos sem internet, não duplica XP.
 - Dificuldade e atributo vão copiados no evento: editar o hábito não muda o XP já ganho. Hábito é arquivado, nunca apagado.
-- Ainda não dá para desfazer uma marcação, porque eventos são só de inserção.
+- Tocar de novo no hábito marcado desfaz a marcação de hoje, com o evento `habit.unchecked`: saem o dia, a sequência e o XP. Dias anteriores não se desfazem.
+- Marcar outra vez depois de desfazer gera um id novo, derivado também do número de vezes já desfeitas no dia.
+- Limite conhecido: missão já concluída com a ajuda da marcação continua concluída. Um app sem esta versão ainda mostra a marcação desfeita; atualize os dois.
 
 ### Módulo `gtd`
 
