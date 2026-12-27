@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   categoryLabel,
   describeBudgetEvent,
+  describeDepositEvent,
   describeExpenseEvent,
   DESCRIPTION_MAX,
   draftOfExpense,
@@ -25,6 +26,7 @@ import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Budget } from './Budget';
+import { Savings } from './Savings';
 import type { ModuleScreen } from './screens';
 import type { LifeRpg } from './useLifeRpg';
 
@@ -285,11 +287,13 @@ const applyExpense =
   };
 
 export const expensesScreen: ModuleScreen = {
-  describe: (event, { expenses }) => describeExpenseEvent(event, expenses) ?? describeBudgetEvent(event),
+  describe: (event, { expenses, deposits, goals }) =>
+    describeExpenseEvent(event, expenses) ?? describeBudgetEvent(event) ?? describeDepositEvent(event, deposits, goals),
   Section: ({ life }) => (
     <>
       <Expenses expenses={life.data.expenses} accounts={life.data.accounts} onChange={applyExpense(life)} />
       <Budget life={life} />
+      <Savings life={life} />
     </>
   ),
 };

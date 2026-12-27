@@ -75,7 +75,7 @@ Payloads, ids e regras de XP: [ADR do Corpo](corpo/05-adr-contratos-e-vigor.md).
 - Evento no fim do mês: `budget.month.closed`. Rende 100 XP de Riqueza com todas as categorias dentro do limite; a medalha vem na A02.
 
 **F3. Metas de poupança.** "Cofrinhos" com valor-alvo e prazo; cada aporte avança a missão.
-- Evento: `savings.deposit`.
+- Evento: `savings.deposit`, só com os ids do aporte e da meta. Rende 20 XP de Riqueza, até 60 por dia.
 
 **F4. Importar extrato em CSV**, com regras de categorização.
 
