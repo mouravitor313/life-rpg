@@ -182,7 +182,7 @@ function DepositForm({ goal, deposit, onChange, onClose }: DepositFormProps) {
   }
 
   function remove() {
-    if (!deposit || !window.confirm(`Excluir o aporte de ${formatCents(deposit.amountCents)}? O XP dele também sai.`)) return
+    if (!deposit || !window.confirm(`Excluir o aporte de ${formatCents(deposit.amountCents)}? O XP do dia será recalculado.`)) return
     onChange(removeDeposit(deposit, new Date()))
     onClose()
   }

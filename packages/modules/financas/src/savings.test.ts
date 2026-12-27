@@ -113,6 +113,27 @@ describe('aporte', () => {
     expect(() => deposit('a', '1', NOW, setGoalClosed(goal, true, NOW))).toThrow('encerrada')
   })
 
+  it('usa o dia de São Paulo, não o de UTC', () => {
+    // 23h30 do dia 26 em São Paulo; em UTC já é dia 27.
+    const night = new Date('2026-12-27T02:30:00Z')
+    const on = (depositedOn: string) => saveDeposit({ amount: '1', depositedOn }, { id: stableId('noite') }, goal, night)
+    expect(draftOfDeposit(null, night).depositedOn).toBe('2026-12-26')
+    expect(on('2026-12-26').deposit.depositedOn).toBe('2026-12-26')
+    expect(() => on('2026-12-27')).toThrow('futuro')
+    // O teto também vira à meia-noite de São Paulo: 02h30 UTC ainda é o dia 26; 03h00 já é o 27.
+    const three = ['a', 'b', 'c'].flatMap((key) => deposit(key).events)
+    expect(xp([...three, ...deposit('d', '1', night).events])).toBe(60)
+    expect(xp([...three, ...deposit('d', '1', new Date('2026-12-27T03:00:00Z')).events])).toBe(80)
+  })
+
+  it('recusa ano digitado errado, mas ainda lê o que já foi gravado', () => {
+    const on = (depositedOn: string) => () => saveDeposit({ amount: '1', depositedOn }, { id: stableId('ano') }, goal, NOW)
+    for (const day of ['0000-12-26', '0226-12-26', '1999-12-31']) expect(on(day), day).toThrow('Confira o ano')
+    expect(on('2000-01-01')).not.toThrow()
+    const row = { ...depositsTable.toRow(deposit('a').deposit), deposited_on: '0226-12-26' }
+    expect(depositsTable.fromRow(row).depositedOn).toBe('0226-12-26')
+  })
+
   it('avança uma missão, e só a da meta escolhida quando há filtro', () => {
     const other = { ...goal, id: stableId('outra') }
     const events = [deposit('a'), deposit('b', '1', NOW, other)].flatMap((c) => c.events)

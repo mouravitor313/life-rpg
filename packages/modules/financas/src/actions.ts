@@ -1,5 +1,5 @@
 import type { LifeEvent } from '@life-rpg/core'
-import { today } from './days.ts'
+import { assertRecentDay, today } from './days.ts'
 import { AccountSchema, CATEGORIES, ExpenseSchema, type Account, type Expense } from './expense.ts'
 import { loggedEvent, removedEvent } from './manifest.ts'
 import { amountText, parseAmount } from './money.ts'
@@ -83,6 +83,7 @@ export function saveExpense(
   })
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Gasto inválido.')
   const expense = parsed.data
+  assertRecentDay(expense.spentOn)
   return {
     account: accounts.some((a) => a.id === account?.id) ? null : account,
     expense,

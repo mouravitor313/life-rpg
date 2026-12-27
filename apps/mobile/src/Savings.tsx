@@ -246,7 +246,7 @@ function DepositForm({ goal, deposit, onChange, onClose }: DepositFormProps) {
   }
 
   function remove(target: Deposit) {
-    Alert.alert('Excluir aporte', `Excluir o aporte de ${formatCents(target.amountCents)}? O XP dele também sai.`, [
+    Alert.alert('Excluir aporte', `Excluir o aporte de ${formatCents(target.amountCents)}? O XP do dia será recalculado.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Excluir',

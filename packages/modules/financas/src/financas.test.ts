@@ -93,6 +93,13 @@ describe('lançamento', () => {
     expect(save({ spentOn: parseDay('5/1/2026') }).expense.spentOn).toBe('2026-01-05')
   })
 
+  it('recusa ano digitado errado, mas ainda lê o que já foi gravado', () => {
+    for (const spentOn of ['0000-12-26', '0226-12-26', '1999-12-31']) expect(() => save({ spentOn }), spentOn).toThrow('Confira o ano')
+    expect(save({ spentOn: '2000-01-01' }).expense.spentOn).toBe('2000-01-01')
+    const row = { ...expensesTable.toRow(save().expense), spent_on: '0226-12-26' }
+    expect(expensesTable.fromRow(row).spentOn).toBe('0226-12-26')
+  })
+
   it('usa o dia de São Paulo, não o de UTC', () => {
     expect(emptyExpense(OTHER_ID, [], [], new Date('2026-12-27T01:30:00Z')).spentOn).toBe('2026-12-26')
   })

@@ -1,6 +1,6 @@
 import type { LifeEvent } from '@life-rpg/core'
 import { z } from 'zod'
-import { showDay, today } from './days.ts'
+import { assertRecentDay, showDay, today } from './days.ts'
 import { depositedEvent, depositRemovedEvent, SAVINGS_DEPOSIT } from './manifest.ts'
 import { amountText, formatCents, MAX_CENTS, parseAmount } from './money.ts'
 
@@ -173,6 +173,7 @@ export function saveDeposit(draft: DepositDraft, base: Deposit | { id: string },
     depositedOn: draft.depositedOn,
     updatedAt: iso,
   })
+  assertRecentDay(deposit.depositedOn)
   return { deposit, events: [depositedEvent(deposit)] }
 }
 
