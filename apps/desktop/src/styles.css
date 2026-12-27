@@ -119,3 +119,37 @@ button.link:disabled { text-decoration: none; opacity: 0.4; }
 .missing label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .missing input { position: absolute; inset: 0; width: 100%; padding: 0; opacity: 0; cursor: pointer; }
 .material > :last-child { grid-column: 3; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.tiles .panel { display: flex; flex-direction: column; margin-top: 0; }
+.tiles strong { font-size: 28px; margin: 4px 0; }
+.chart { --health-connect: #3fae80; --manual: #5b8fd6; --ble: #c07a3a; margin: 24px 0 0; }
+.chart figcaption { font-weight: 600; }
+.chart .muted { margin: 0; }
+.readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-height: 24px; margin: 6px 0 4px; }
+.readout strong { font-variant-numeric: tabular-nums; }
+.plot { height: 190px; cursor: crosshair; border-radius: 8px; }
+.plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plot svg { display: block; }
+.plot text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.plot .grid { stroke: var(--line); }
+.plot .cursor { stroke: var(--muted); opacity: 0.6; }
+.plot .goal { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.plot .average { stroke: var(--text); stroke-width: 2; stroke-linecap: round; }
+.plot circle { stroke: var(--bg); stroke-width: 2; paint-order: stroke; }
+.plot .health-connect { fill: var(--health-connect); } .plot .manual { fill: var(--manual); } .plot .ble { fill: var(--ble); }
+.chart .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 2px; }
+.key.health-connect { background: var(--health-connect); } .key.manual { background: var(--manual); } .key.ble { background: var(--ble); }
+.key.average { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--text); vertical-align: 4px; }
+.key.goal { width: 16px; height: 0; border-radius: 0; border-top: 2px dashed var(--muted); vertical-align: 4px; }
+.measures { margin-top: 8px; }
+.measures > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.measure { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; }
+.measure .name { font-weight: 600; font-variant-numeric: tabular-nums; }
+.measure .muted { margin: 2px 0 0; overflow-wrap: anywhere; }
+.extraction { margin: 8px 0 0; font-size: 13px; }
+.extraction p { margin: 0 0 6px; }
+.extraction summary { cursor: pointer; color: var(--muted); }
+.extraction ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.extraction li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; overflow-wrap: anywhere; }
+.extraction li .muted { white-space: nowrap; font-variant-numeric: tabular-nums; }
