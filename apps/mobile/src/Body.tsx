@@ -5,6 +5,7 @@ import * as HealthConnect from 'react-native-health-connect';
 import {
   describeBodyEvent, ImportError, loadImportState, openImport, readOptions, settingsOf, type ImportState,
 } from './bodyImport';
+import { BodyHistory } from './BodyHistory';
 import { HISTORY_DAYS, isEmpty, readHealthConnect, type BodyKind, type BodyReading, type HealthStatus } from './healthConnect';
 import type { ModuleScreen } from './screens';
 
@@ -261,12 +262,15 @@ export const bodyScreen: ModuleScreen = {
   describe: describeBodyEvent,
   Section({ life }) {
     return (
-      <Body
-        since={settingsOf(life.data, life.ownerId)?.healthConnectSince ?? null}
-        importState={() => loadImportState(localStorage, life.ownerId)}
-        onConsent={(since) => openImport(life, localStorage).saveConsent(since)}
-        onReading={() => openImport(life, localStorage).save}
-      />
+      <>
+        <Body
+          since={settingsOf(life.data, life.ownerId)?.healthConnectSince ?? null}
+          importState={() => loadImportState(localStorage, life.ownerId)}
+          onConsent={(since) => openImport(life, localStorage).saveConsent(since)}
+          onReading={() => openImport(life, localStorage).save}
+        />
+        <BodyHistory life={life} />
+      </>
     );
   },
 };
