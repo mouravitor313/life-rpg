@@ -147,3 +147,9 @@ button.link:disabled { text-decoration: none; opacity: 0.4; }
 .measure { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; }
 .measure .name { font-weight: 600; font-variant-numeric: tabular-nums; }
 .measure .muted { margin: 2px 0 0; overflow-wrap: anywhere; }
+.extraction { margin: 8px 0 0; font-size: 13px; }
+.extraction p { margin: 0 0 6px; }
+.extraction summary { cursor: pointer; color: var(--muted); }
+.extraction ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.extraction li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; overflow-wrap: anywhere; }
+.extraction li .muted { white-space: nowrap; font-variant-numeric: tabular-nums; }

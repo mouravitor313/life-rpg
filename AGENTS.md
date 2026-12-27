@@ -19,7 +19,7 @@ App pessoal de um usuário só (desktop + Android + Supabase). Regras do portfó
 ## Comandos
 Na raiz, com pnpm:
 - `pnpm install`: dependências de todo o monorepo.
-- `pnpm test`: testes (núcleo, dados e módulos).
+- `pnpm test`: testes (núcleo, dados, módulos e Edge Functions).
 - `pnpm typecheck`: tipos em todos os pacotes.
 - `pnpm dev:desktop`: dashboard no navegador, em http://localhost:5173.
 - `pnpm --filter @life-rpg/desktop tauri dev`: dashboard na janela do Tauri.
