@@ -10,6 +10,7 @@ App pessoal de um usuário só (desktop + Android + Supabase). Regras do portfó
 - **Módulos não se importam entre si.** Um módulo fala com o resto só por eventos (`packages/core`). Dependência direta entre `packages/modules/*` é erro.
 - **XP só nasce de evento.** Nenhuma tela grava XP direto; ela emite um evento e o motor pontua.
 - **Toda tabela nova tem RLS ligado** e política restrita ao dono, na mesma migration que cria a tabela.
+- **Merge feito, Supabase atualizado.** Depois de cada merge na `main`, aplique as migrations e publique as Edge Functions dele no Supabase do projeto, sem pedir de novo (DEC-2026-12-26-09). Uma migration por vez, e o arquivo passa a ter a versão registrada no banco. PR aberto não entra no banco real, e migration que apaga dados existentes ainda precisa de confirmação.
 - **Segredos nunca nos clientes.** Client secret e refresh token do Spotify e a chave secreta do Supabase vivem só nas Edge Functions. Nada de `.env*` no Git.
 - **Dados do Spotify não vão para assistente de IA.** Os termos do Spotify proíbem colar respostas da API em ferramenta de IA. Para testes, use fixtures sintéticas em `packages/modules/spotify/fixtures/`.
 - **Registros criados no Android levam UUID gerado no cliente** e são gravados por upsert idempotente.
