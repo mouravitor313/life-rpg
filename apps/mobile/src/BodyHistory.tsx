@@ -1,4 +1,6 @@
+import { createSupabaseTable } from '@life-rpg/data';
 import {
+  bodySettingsTable,
   CHART_RANGES,
   describeRevisions,
   describeSteps,
@@ -16,6 +18,7 @@ import {
   saveSteps,
   saveWeight,
   saveWeightGoal,
+  settingsToEdit,
   showBodyDay,
   stepsChart,
   weightChart,
@@ -233,7 +236,7 @@ function Field({ label, ...input }: { label: string } & TextInputProps) {
 interface ShellProps {
   hint: string;
   submitLabel: string;
-  onSubmit(): void;
+  onSubmit(): void | Promise<void>;
   onClose(): void;
   onRemove?: (() => void) | undefined;
   children: ReactNode;
@@ -242,18 +245,21 @@ interface ShellProps {
 /** Moldura dos formulários: mostra o erro e só fecha quando deu para gravar. */
 function FormShell({ hint, submitLabel, onSubmit, onClose, onRemove, children }: ShellProps) {
   const [error, setError] = useState<string | null>(null);
-  function attempt(action: () => void) {
+  const [busy, setBusy] = useState(false);
+  async function attempt(action: () => void | Promise<void>) {
+    setBusy(true);
     try {
-      action();
+      await action();
       onClose();
     } catch (e) {
       setError(messageOf(e));
+      setBusy(false);
     }
   }
   const confirmRemove = (remove: () => void) =>
     Alert.alert('Excluir registro', 'Os valores dele, inclusive os anteriores, são apagados.', [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Excluir', style: 'destructive', onPress: () => attempt(remove) },
+      { text: 'Excluir', style: 'destructive', onPress: () => void attempt(remove) },
     ]);
 
   return (
@@ -261,11 +267,17 @@ function FormShell({ hint, submitLabel, onSubmit, onClose, onRemove, children }:
       <Text style={styles.muted}>{hint}</Text>
       {children}
       {error && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
-      <Pressable style={styles.primary} onPress={() => attempt(onSubmit)} accessibilityRole="button">
+      <Pressable
+        style={[styles.primary, busy && styles.disabled]}
+        disabled={busy}
+        onPress={() => void attempt(onSubmit)}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy, busy }}
+      >
         <Text style={styles.primaryText}>{submitLabel}</Text>
       </Pressable>
       <View style={styles.footer}>
-        <Link label="Cancelar" onPress={onClose} />
+        <Link label="Cancelar" onPress={() => !busy && onClose()} />
         {onRemove && <Link label="Excluir" onPress={() => confirmRemove(onRemove)} />}
       </View>
     </View>
@@ -348,10 +360,9 @@ function GoalForm({ life, ownerId, onClose }: FormProps) {
       hint="É só uma linha no gráfico: não gera XP. Deixe vazio para tirar."
       submitLabel="Salvar meta"
       onClose={onClose}
-      onSubmit={() => {
-        // A linha dos ajustes guarda também o aceite do Health Connect: criar outra por cima o apagaria.
-        if (!settings && life.sync !== 'em dia') throw new Error('Sincronize uma vez antes de definir a meta.');
-        void life.save('bodySettings', saveWeightGoal(text, settings, { ownerId, now: new Date() }));
+      onSubmit={async () => {
+        const current = await settingsToEdit(settings, () => createSupabaseTable(supabase!, bodySettingsTable).list());
+        void life.save('bodySettings', saveWeightGoal(text, current, { ownerId, now: new Date() }));
       }}
     >
       <Field label="Meta (kg)" value={text} onChangeText={setText} placeholder="Sem meta" keyboardType="decimal-pad" autoFocus />
@@ -393,5 +404,6 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: '#5fd4a0', borderRadius: 8, paddingVertical: 14, alignItems: 'center', marginTop: 20 },
   primaryText: { color: '#0b1410', fontSize: 16, fontWeight: '600' },
+  disabled: { opacity: 0.6 },
   footer: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
 });

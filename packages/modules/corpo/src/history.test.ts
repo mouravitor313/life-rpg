@@ -1,9 +1,9 @@
 import { effectiveEvents, type LifeEvent } from '@life-rpg/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   describeRevisions, describeWeight, draftOfWeight, eventsFor, instantAt, listSteps, listWeights, movingAverage, niceScale,
   normalizeSteps, normalizeWeight, parseBodyDay, parseKg, parseStepCount, readStepsDay, readWeightDay, removeSteps, removeWeight,
-  saveSteps, saveWeight, saveWeightGoal, speakReadout, StepsRecordSchema, stepsChart, weightChart,
+  saveSteps, saveWeight, saveWeightGoal, settingsToEdit, speakReadout, StepsRecordSchema, stepsChart, weightChart,
   type StepsRecord, type WeightRecord,
 } from './index.ts'
 import { FAKE_OWNER, fakeHealthConnect } from './testing.ts'
@@ -71,6 +71,19 @@ describe('dias vazios', () => {
 })
 
 describe('gráfico', () => {
+  it('calcula o dia de cada pesagem uma vez só', () => {
+    const weights = Array.from({ length: 200 }, (_, i) => weigh(new Date(NOW.getTime() - (i + 1) * 864e5).toISOString().slice(0, 10), 70))
+    const format = vi.spyOn(Intl.DateTimeFormat.prototype as { readonly format: unknown }, 'format', 'get')
+    try {
+      const chart = weightChart(weights, null, 90, NOW)
+      expect(chart.days.filter((d) => d.weights.length === 1)).toHaveLength(89)
+      // Uma por pesagem e uma para hoje.
+      expect(format.mock.calls.length).toBe(weights.length + 1)
+    } finally {
+      format.mockRestore()
+    }
+  })
+
   it('a escala inclui a meta e tem marcas redondas', () => {
     expect(weightChart([weigh('2026-12-25', 72.3)], 68, 30, NOW).scale).toEqual({ min: 68, max: 74, ticks: [68, 70, 72, 74] })
     expect(niceScale(70, 70, 0.5).ticks).toEqual([70, 70.5])
@@ -118,6 +131,14 @@ describe('registro manual de peso', () => {
     expect(save('70,1234', '2026-12-26', '07:00')).toThrow(/^Use um peso como 70,5\.$/)
     expect(save('', '2026-12-26', '07:00')).toThrow('Informe o peso.')
   })
+})
+
+it('recusa ano absurdo em peso e em passos, com a mensagem de dia inválido', () => {
+  for (const day of ['26/12/0026', '01/01/0000', '0000-01-01', '31/12/1899']) {
+    expect(() => saveWeight({ kg: '70', day, time: '07:00' }, uuid(903), [], context())).toThrow('Use um dia')
+    expect(() => typedSteps(day, '100')).toThrow('Use um dia')
+  }
+  expect(parseBodyDay('01/01/1900')).toBe('1900-01-01')
 })
 
 describe('correção', () => {
@@ -199,6 +220,16 @@ describe('meta e campos', () => {
     const current = { ...saveWeightGoal('70', undefined, context()), healthConnectSince: '2026-12-20T18:00:00.000Z' }
     expect(saveWeightGoal('68,5', current, context())).toMatchObject({ weightGoalKg: 68.5, healthConnectSince: current.healthConnectSince })
     expect(saveWeightGoal(' ', current, context()).weightGoalKg).toBeNull()
+  })
+
+  it('sem ajustes no aparelho, a meta parte dos do servidor; se a leitura falhar, nada é gravado', async () => {
+    const remote = { ...saveWeightGoal('', undefined, context()), healthConnectSince: '2026-12-20T18:00:00.000Z' }
+    const base = await settingsToEdit(undefined, async () => [remote])
+    expect(saveWeightGoal('68', base, context())).toMatchObject({ weightGoalKg: 68, healthConnectSince: remote.healthConnectSince })
+    expect(await settingsToEdit(undefined, async () => [])).toBeUndefined()
+    const offline = async () => { throw new Error('Failed to fetch') }
+    await expect(settingsToEdit(undefined, offline)).rejects.toThrow('Não deu para ler seus ajustes')
+    expect(await settingsToEdit(remote, offline)).toBe(remote)
   })
 
   it('lê peso, passos, dia e hora como se escreve aqui', () => {

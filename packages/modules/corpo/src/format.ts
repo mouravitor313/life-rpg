@@ -21,14 +21,27 @@ const clock = new Intl.DateTimeFormat('en-GB', {
 export const bodyTime = (iso: string) => clock.format(new Date(iso))
 export const showInstant = (iso: string) => `${showBodyDay(bodyDay(iso))} às ${bodyTime(iso)}`
 
-/** Aceita DD/MM/AAAA, do campo de texto, e AAAA-MM-DD, do campo de data. */
+/** Mais antigo que isso é erro de digitação. */
+const FIRST_DAY = '1900-01-01'
+
+/**
+ * Aceita DD/MM/AAAA, do campo de texto, e AAAA-MM-DD, do campo de data.
+ *
+ * PROBLEMA: 0026 passava e o peso falhava com um erro em inglês; 0000 em passos ia para a fila, e
+ * o Postgres não tem ano 0: a linha recusada prenderia as seguintes, que vão no mesmo lote.
+ * SOLUÇÃO: recusar dia antes de 1900 aqui, por onde passam peso e passos.
+ * PROVA: "recusa ano absurdo em peso e em passos", em `history.test.ts`.
+ * FONTES: review do PR 77 (https://github.com/mouravitor313/life-rpg/pull/77); `flush` em `packages/data/src/table.ts`.
+ */
 export function parseBodyDay(text: string): string {
   const clean = text.trim()
   const [, d = '', m = '', y = ''] = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(clean) ?? []
   const day = y ? `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` : clean
   const at = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(day) : NaN
   // O JavaScript aceita 30/02 e devolve março: só vale se a data volta igual.
-  if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== day) throw new Error('Use um dia como 05/01/2027.')
+  if (Number.isNaN(at) || new Date(at).toISOString().slice(0, 10) !== day || day < FIRST_DAY) {
+    throw new Error('Use um dia como 05/01/2027.')
+  }
   return day
 }
 

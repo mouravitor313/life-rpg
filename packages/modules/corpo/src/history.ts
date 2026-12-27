@@ -41,24 +41,44 @@ export function listSteps(steps: readonly StepsRecord[]): StepsDay[] {
 }
 
 /**
- * Média móvel em cada dia com pesagem. Conta dias, e não pesagens: duas no mesmo dia entram como
- * uma só, pela média delas, e uma semana sem pesar não puxa valores antigos.
+ * Pesagens de cada dia com dado, em ordem de horário.
+ *
+ * PROBLEMA: o gráfico calculava o dia de todas as pesagens de novo para cada dia do período, e
+ * formatar data com `Intl` é caro: 1.500 pesagens em 90 dias davam mais de 130 mil formatações.
+ * SOLUÇÃO: agrupar uma vez só; a média e os pontos consultam o mesmo mapa.
+ * PROVA: "calcula o dia de cada pesagem uma vez só", em `history.test.ts`.
+ * FONTES: review do PR 77 (https://github.com/mouravitor313/life-rpg/pull/77).
  */
-export function movingAverage(weights: readonly WeightRecord[]): Map<string, number> {
-  const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length
-  const kgsByDay = new Map<string, number[]>()
-  for (const { measuredAt, kg } of listWeights(weights).reverse()) {
-    const day = bodyDay(measuredAt)
-    kgsByDay.set(day, [...(kgsByDay.get(day) ?? []), kg])
+function weightsByDay(weights: readonly WeightRecord[]): Map<string, LiveWeight[]> {
+  const byDay = new Map<string, LiveWeight[]>()
+  for (const w of listWeights(weights).reverse()) {
+    const day = bodyDay(w.measuredAt)
+    const ofDay = byDay.get(day)
+    if (ofDay) ofDay.push(w)
+    else byDay.set(day, [w])
   }
-  const daily = [...kgsByDay].map(([day, kgs]) => ({ day, kg: mean(kgs) }))
+  return byDay
+}
+
+const mean = (values: readonly number[]) => values.reduce((sum, v) => sum + v, 0) / values.length
+
+function averagesOf(byDay: ReadonlyMap<string, readonly LiveWeight[]>): Map<string, number> {
+  const daily = [...byDay].map(([day, ofDay]) => ({ day, kg: mean(ofDay.map((w) => w.kg)) }))
   return new Map(
-    daily.map(({ day }) => {
+    daily.map(({ day }, i) => {
       const first = addDays(day, 1 - AVERAGE_DAYS)
-      return [day, mean(daily.filter((d) => d.day >= first && d.day <= day).map((d) => d.kg))]
+      // Um valor por dia, em ordem: a janela cabe nos últimos 7 da lista.
+      const recent = daily.slice(Math.max(i + 1 - AVERAGE_DAYS, 0), i + 1)
+      return [day, mean(recent.filter((d) => d.day >= first).map((d) => d.kg))]
     }),
   )
 }
+
+/**
+ * Média móvel em cada dia com pesagem. Conta dias, e não pesagens: duas no mesmo dia entram como
+ * uma só, pela média delas, e uma semana sem pesar não puxa valores antigos.
+ */
+export const movingAverage = (weights: readonly WeightRecord[]) => averagesOf(weightsByDay(weights))
 
 export interface Scale {
   min: number
@@ -98,11 +118,11 @@ export interface WeightChart {
 export function weightChart(
   weights: readonly WeightRecord[], goalKg: number | null, range: ChartRange, now: Date,
 ): WeightChart {
-  const averages = movingAverage(weights)
-  const live = listWeights(weights).reverse()
+  const byDay = weightsByDay(weights)
+  const averages = averagesOf(byDay)
   const days = daysEnding(now, range).map((day) => ({
     day,
-    weights: live.filter((w) => bodyDay(w.measuredAt) === day),
+    weights: byDay.get(day) ?? [],
     average: averages.get(day) ?? null,
   }))
   const filled = days.flatMap((d, i) => (d.weights.length > 0 ? [i] : []))

@@ -1,10 +1,11 @@
 import type { LifeEvent } from '@life-rpg/core'
 import {
-  bodyDay, CHART_RANGES, corpo, describeRevisions, describeSteps, describeWeight, draftOfSteps, draftOfWeight, formatKg,
-  formatSteps, kgText, listSteps, listWeights, relativeDay, removeSteps, removeWeight, saveSteps, saveWeight, saveWeightGoal,
+  bodyDay, bodySettingsTable, CHART_RANGES, corpo, describeRevisions, describeSteps, describeWeight, draftOfSteps, draftOfWeight, formatKg,
+  formatSteps, kgText, listSteps, listWeights, relativeDay, removeSteps, removeWeight, saveSteps, saveWeight, saveWeightGoal, settingsToEdit,
   showBodyDay, STEPS_DAILY, stepsChart, WALK_COMPLETED, weightChart, WEIGHT_LOGGED,
   type ChartRange, type LiveSteps, type LiveWeight, type StepsDay,
 } from '@life-rpg/module-corpo'
+import { createSupabaseTable } from '@life-rpg/data'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { StepsPlot, WeightPlot } from './BodyCharts.tsx'
 import type { ModuleScreen } from './screens.ts'
@@ -151,7 +152,7 @@ function Measure({ value, detail, note, revisions, editLabel, onEdit }: MeasureP
 interface ShellProps {
   title: string
   submitLabel: string
-  onSubmit(): void
+  onSubmit(): void | Promise<void>
   onClose(): void
   onRemove?: (() => void) | undefined
   children: ReactNode
@@ -160,23 +161,26 @@ interface ShellProps {
 /** Moldura dos formulários: mostra o erro e só fecha quando deu para gravar. */
 function FormShell({ title, submitLabel, onSubmit, onClose, onRemove, children }: ShellProps) {
   const [error, setError] = useState<string | null>(null)
-  function attempt(action: () => void) {
+  const [busy, setBusy] = useState(false)
+  async function attempt(action: () => void | Promise<void>) {
+    setBusy(true)
     try {
-      action()
+      await action()
       onClose()
     } catch (e) {
       setError(messageOf(e))
+      setBusy(false)
     }
   }
   return (
-    <form className="panel" aria-label={title} onSubmit={(e: FormEvent) => { e.preventDefault(); attempt(onSubmit) }}>
+    <form className="panel" aria-label={title} onSubmit={(e: FormEvent) => { e.preventDefault(); void attempt(onSubmit) }}>
       {children}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
-        <button type="submit">{submitLabel}</button>
-        <button type="button" className="link" onClick={onClose}>Cancelar</button>
+        <button type="submit" disabled={busy}>{submitLabel}</button>
+        <button type="button" className="link" disabled={busy} onClick={onClose}>Cancelar</button>
         {onRemove && (
-          <button type="button" className="link" onClick={() => { if (window.confirm('Excluir este registro? Os valores dele, inclusive os anteriores, são apagados.')) attempt(onRemove) }}>
+          <button type="button" className="link" onClick={() => { if (window.confirm('Excluir este registro? Os valores dele, inclusive os anteriores, são apagados.')) void attempt(onRemove) }}>
             Excluir
           </button>
         )}
@@ -270,10 +274,9 @@ function GoalForm({ life, ownerId, onClose }: FormProps) {
       title="Meta de peso"
       submitLabel="Salvar meta"
       onClose={onClose}
-      onSubmit={() => {
-        // A linha dos ajustes guarda também o aceite do Health Connect: criar outra por cima o apagaria.
-        if (!settings && life.sync !== 'em dia') throw new Error('Sincronize uma vez antes de definir a meta.')
-        void life.save('bodySettings', saveWeightGoal(text, settings, { ownerId, now: new Date() }))
+      onSubmit={async () => {
+        const current = await settingsToEdit(settings, () => createSupabaseTable(supabase!, bodySettingsTable).list())
+        void life.save('bodySettings', saveWeightGoal(text, current, { ownerId, now: new Date() }))
       }}
     >
       <p className="muted">É só uma linha no gráfico: não gera XP. Deixe vazio para tirar.</p>

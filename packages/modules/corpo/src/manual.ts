@@ -88,6 +88,27 @@ export function saveSteps(
 export const removeSteps = (record: StepsRecord, steps: readonly StepsRecord[], ctx: ManualContext) =>
   stepsChange(deleteRecord(record, ctx.now), steps, ctx)
 
+/**
+ * Ajustes que servem de base para mudar a meta: os deste aparelho ou, se faltam, os do servidor.
+ *
+ * PROBLEMA: a linha guarda também o aceite do Health Connect. Sem ela no aparelho, criar outra
+ * gravava o aceite como nulo e parava a importação; "em dia" não prova que a leitura funcionou,
+ * porque um envio também põe a tela em dia.
+ * SOLUÇÃO: ler a linha do servidor antes de criar; se a leitura falhar, não gravar.
+ * PROVA: "sem ajustes no aparelho", em `history.test.ts`.
+ * FONTES: review do PR 77 (https://github.com/mouravitor313/life-rpg/pull/77); `BodySettings` no ADR do Corpo.
+ */
+export async function settingsToEdit(
+  local: BodySettings | undefined, readRemote: () => Promise<readonly BodySettings[]>,
+): Promise<BodySettings | undefined> {
+  if (local) return local
+  try {
+    return (await readRemote())[0]
+  } catch {
+    throw new Error('Não deu para ler seus ajustes. Conecte-se e tente de novo.')
+  }
+}
+
 /** Muda só a meta; texto vazio tira a meta. Não gera evento. */
 export function saveWeightGoal(
   text: string, current: BodySettings | undefined, { ownerId, now }: { ownerId: string; now: Date },
