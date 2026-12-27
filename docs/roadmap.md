@@ -87,7 +87,7 @@ Documentos: [escopo](corpo/01-corpo-escopo.md), [Health Connect e BLE](corpo/02-
 
 - [x] `[F01]` Lançar gastos, com categorias e contas, nos dois apps. Falta aplicar a migration e conferir no celular.
 - [x] `[F02]` Orçamento mensal por categoria, com fechamento do mês, nos dois apps. Falta aplicar a migration e conferir no celular.
-- [ ] `[F03]` Metas de poupança.
+- [x] `[F03]` Metas de poupança, com aportes e progresso, nos dois apps. Falta aplicar a migration e conferir no celular.
 - [ ] `[F04]` Importação de extrato em CSV.
 
 **Saída:** um mês fechado com orçamento e uma meta de poupança ativa. Histórias F1–F4.
