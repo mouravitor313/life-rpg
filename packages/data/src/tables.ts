@@ -74,3 +74,31 @@ export function commitChange(
   const fresh = created.filter((e) => !known.has(e.id))
   return Promise.all([save(), fresh.length > 0 ? store.record(...fresh) : null])
 }
+
+/** O que gravar de uma vez: registros de uma tabela e os eventos que eles geraram. */
+export interface ChangePlan<T> {
+  records: readonly T[]
+  events: readonly LifeEvent[]
+}
+
+/**
+ * Como `commitChange`, para vários registros. `plan` recebe o que está no aparelho neste instante,
+ * e não o que a tela mostrava. Quando a promessa se cumpre, tudo já está gravado no aparelho; se
+ * algo não foi, ela falha. `sending` acompanha a rede, e é nulo se não havia o que gravar.
+ */
+export async function commitMany<S extends TableSpecs, K extends keyof S>(
+  store: EventStore,
+  group: TableGroup<S>,
+  name: K,
+  plan: (data: TableData<S>, history: readonly LifeEvent[]) => ChangePlan<ItemOf<S[K]>>,
+): Promise<{ sending: ReturnType<typeof commitChange> | null }> {
+  const { records, events } = plan(group.items(), store.events())
+  if (records.length === 0 && events.length === 0) return { sending: null }
+  const sending = commitChange(store, () => group.saveMany(name, records), events)
+  const known = new Set(store.events().map((e) => e.id))
+  if (events.some((e) => !known.has(e.id))) {
+    await sending // traz o motivo da recusa
+    throw new Error('Os eventos não foram gravados no aparelho.')
+  }
+  return { sending }
+}

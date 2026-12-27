@@ -1,10 +1,12 @@
 import { buildSheet, effectiveEvents, scoreEvents, type LifeEvent } from '@life-rpg/core'
 import {
   commitChange,
+  commitMany as commitPlan,
   createEventStore,
   createSupabaseRemote,
   createSupabaseTable,
   createTableGroup,
+  type ChangePlan,
   type EventStore,
   type ItemOf,
   type TableData,
@@ -136,6 +138,28 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
     [store, group, refresh],
   )
 
+  /**
+   * Grava vários registros e os eventos deles na mesma ação. `plan` recebe o estado e o histórico
+   * completo deste instante. Falha se algo não ficou gravado no aparelho; não espera a rede.
+   */
+  const commitMany = useCallback(
+    async <K extends keyof Tables>(
+      table: K,
+      plan: (data: LifeData, history: readonly LifeEvent[]) => ChangePlan<ItemOf<Tables[K]>>,
+    ) => {
+      const { sending } = await commitPlan(store, group, table, plan)
+      refresh()
+      void sending
+        ?.then(([saved, recorded]) => {
+          setSync(saved.error === null && (recorded?.error ?? null) === null ? 'em dia' : 'offline')
+          setError(recorded?.ledgerError ?? null)
+        })
+        .catch(() => setSync('offline')) // o que falta enviar continua na fila
+        .finally(refresh)
+    },
+    [store, group, refresh],
+  )
+
   const clear = useCallback(() => {
     store.clear()
     group.clear()
@@ -143,5 +167,8 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
 
   const ledger = useMemo(() => scoreEvents(events, registry), [events])
   const sheet = useMemo(() => buildSheet(ledger), [ledger])
-  return { events, data, ledger, sheet, pending, sync, error, history, record, save, commit, syncNow, clear }
+  return {
+    ownerId: userId, events, data, ledger, sheet, pending, sync, error,
+    history, record, save, commit, commitMany, syncNow, clear,
+  }
 }

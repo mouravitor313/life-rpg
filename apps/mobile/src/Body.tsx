@@ -2,6 +2,9 @@ import { bodyDay, toKg } from '@life-rpg/module-corpo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as HealthConnect from 'react-native-health-connect';
+import {
+  describeBodyEvent, ImportError, loadImportState, openImport, readOptions, settingsOf, type ImportState,
+} from './bodyImport';
 import { HISTORY_DAYS, isEmpty, readHealthConnect, type BodyKind, type BodyReading, type HealthStatus } from './healthConnect';
 import type { ModuleScreen } from './screens';
 
@@ -12,40 +15,54 @@ const showInstant = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dat
 interface Props {
   /** Desde quando você aceitou importar (`healthConnectSince`); nulo = ainda não aceitou. */
   since: string | null;
+  /** O que este aparelho guarda entre uma leitura e outra. */
+  importState(): ImportState;
   /** Guarda o aceite, ou nulo ao desconectar. */
-  onConsent(since: string | null): void | Promise<void>;
-  /** Recebe cada leitura para gravar. Sem ela, a tela avisa que nada é guardado. */
-  onReading?: (reading: BodyReading) => Promise<void>;
+  onConsent(since: string | null): Promise<void>;
+  /** Chamada antes de ler. O que ela devolve grava a leitura e diz quantos registros vieram inválidos. */
+  onReading(): (reading: BodyReading, missing: readonly BodyKind[]) => Promise<number>;
 }
 
+/** Só texto próprio: a mensagem original poderia citar um valor de saúde. */
+const explain = (failure: unknown, fallback: string) => (failure instanceof ImportError ? failure.message : fallback);
+
 /** Lê ao abrir, ao voltar para o app e quando pedido, sempre só depois do aceite. */
-function useHealthConnect({ since, onReading }: Pick<Props, 'since' | 'onReading'>) {
+function useHealthConnect(props: Props) {
   const [status, setStatus] = useState<HealthStatus | null>(null);
-  const [lastReadAt, setLastReadAt] = useState<string | null>(null);
+  const [lastReadAt, setLastReadAt] = useState(() => props.importState().readAt);
+  const [refused, setRefused] = useState(0);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const alive = useRef(true);
-  const save = useRef(onReading);
-  save.current = onReading;
+  const latest = useRef(props);
+  latest.current = props;
 
-  const run = useCallback(async (ask: boolean) => {
+  /** `consent` é o aceite que ainda está sendo guardado; nada é gravado antes dele. */
+  const run = useCallback(async (ask: boolean, consent?: Promise<void>) => {
     // O próprio pedido de permissão tira o app da frente e o devolve; sem isto, haveria duas leituras.
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    let next = await readHealthConnect(HealthConnect, { now: new Date(), ask });
-    if (alive.current && next.kind === 'connected') {
-      setLastReadAt(next.reading.readAt);
-      try {
-        await save.current?.(next.reading);
-      } catch {
-        next = { kind: 'error', message: 'A leitura funcionou, mas não foi guardada. Tente de novo.' };
+    try {
+      const now = new Date();
+      const save = latest.current.onReading();
+      const next = await readHealthConnect(HealthConnect, { now, ask, ...readOptions(latest.current.importState(), now) });
+      await consent;
+      if (!alive.current) return;
+      setStatus(next);
+      if (next.kind !== 'connected') return;
+      const invalid = await save(next.reading, next.missing);
+      if (!alive.current) return;
+      setRefused(invalid);
+      setLastReadAt(latest.current.importState().readAt);
+    } catch (failure) {
+      if (alive.current) {
+        setStatus({ kind: 'error', message: explain(failure, 'Não foi possível guardar neste aparelho. Tente de novo.') });
       }
+    } finally {
+      running.current = false;
+      if (alive.current) setBusy(false);
     }
-    running.current = false;
-    if (!alive.current) return;
-    setStatus(next);
-    setBusy(false);
   }, []);
 
   useEffect(() => {
@@ -55,7 +72,7 @@ function useHealthConnect({ since, onReading }: Pick<Props, 'since' | 'onReading
     };
   }, []);
 
-  const accepted = since !== null;
+  const accepted = props.since !== null;
   useEffect(() => {
     if (!accepted) return;
     void run(false);
@@ -65,17 +82,27 @@ function useHealthConnect({ since, onReading }: Pick<Props, 'since' | 'onReading
     return () => sub.remove();
   }, [accepted, run]);
 
-  const reset = () => {
-    setStatus(null);
-    setLastReadAt(null);
+  const accept = () => {
+    // O pedido começa antes do aceite chegar à tela, para a leitura automática não passar na frente.
+    const consent = props.onConsent(new Date().toISOString());
+    consent.catch(() => {}); // `run` mostra a falha
+    void run(true, consent);
   };
-  return { status, lastReadAt, busy, run, reset };
+  const disconnect = async () => {
+    try {
+      await props.onConsent(null);
+      setStatus(null);
+    } catch (failure) {
+      setStatus({ kind: 'error', message: explain(failure, 'Não foi possível desconectar. Tente de novo.') });
+    }
+  };
+  return { status, lastReadAt, refused, busy, run, accept, disconnect };
 }
 
-export function Body({ since, onConsent, onReading }: Props) {
-  const { status, lastReadAt, busy, run, reset } = useHealthConnect({ since, onReading });
+export function Body(props: Props) {
+  const { status, lastReadAt, refused, busy, run, accept, disconnect } = useHealthConnect(props);
 
-  if (since === null) {
+  if (props.since === null) {
     return (
       <View>
         <Text style={styles.section}>CORPO</Text>
@@ -88,16 +115,15 @@ export function Body({ since, onConsent, onReading }: Props) {
           <Text style={styles.body}>
             O app só lê: nunca escreve nem apaga nada no Health Connect. Na próxima tela, o Android pede a sua permissão.
           </Text>
+          {status?.kind === 'error' && <Text style={[styles.error, styles.spaced]}>{status.message}</Text>}
           <Pressable
-            style={styles.primary}
-            onPress={() => {
-              // O pedido começa antes do aceite chegar à tela, para a leitura automática não passar na frente.
-              void run(true);
-              void onConsent(new Date().toISOString());
-            }}
+            style={[styles.primary, busy && styles.disabled]}
+            disabled={busy}
+            onPress={accept}
             accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy }}
           >
-            <Text style={styles.primaryText}>Aceitar e continuar</Text>
+            <Text style={styles.primaryText}>{busy ? 'Conectando…' : 'Aceitar e continuar'}</Text>
           </Pressable>
         </View>
       </View>
@@ -114,7 +140,11 @@ export function Body({ since, onConsent, onReading }: Props) {
           <Status status={status} />
         </View>
         {lastReadAt && <Text style={styles.muted}>Última leitura: {showInstant(lastReadAt)}</Text>}
-        {!onReading && <Text style={styles.muted}>Nesta versão a leitura só aparece aqui; nada é guardado nem enviado.</Text>}
+        {refused > 0 && (
+          <Text style={styles.muted}>
+            {refused === 1 ? '1 registro veio inválido e não foi guardado.' : `${refused} registros vieram inválidos e não foram guardados.`}
+          </Text>
+        )}
 
         <Pressable
           style={[styles.secondary, busy && styles.disabled]}
@@ -134,14 +164,10 @@ export function Body({ since, onConsent, onReading }: Props) {
             </Pressable>
           )}
           <Pressable
-            disabled={busy}
-            onPress={() => {
-              reset();
-              void onConsent(null);
-            }}
+            onPress={() => void disconnect()}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityHint="Para de ler. A permissão do Android continua até você tirá-la no Health Connect."
+            accessibilityHint="Para de ler, sem apagar o que já foi guardado. A permissão do Android continua até você tirá-la no Health Connect."
           >
             <Text style={styles.link}>Desconectar</Text>
           </Pressable>
@@ -221,6 +247,7 @@ const styles = StyleSheet.create({
   body: { color: '#e8edf2', fontSize: 14, lineHeight: 20, marginTop: 8 },
   muted: { color: '#8a99a8', fontSize: 13, marginTop: 8 },
   error: { color: '#ff8f8f', fontSize: 14 },
+  spaced: { marginTop: 12 },
   link: { color: '#8a99a8', fontSize: 14, textDecorationLine: 'underline' },
   primary: { backgroundColor: '#5fd4a0', borderRadius: 8, paddingVertical: 14, alignItems: 'center', marginTop: 16 },
   primaryText: { color: '#0b1410', fontSize: 16, fontWeight: '600' },
@@ -231,10 +258,15 @@ const styles = StyleSheet.create({
 });
 
 export const bodyScreen: ModuleScreen = {
-  describe: () => null,
-  Section() {
-    // Provisório até a [C05]: o aceite vale só enquanto o app está aberto e nenhuma leitura é gravada.
-    const [since, setSince] = useState<string | null>(null);
-    return <Body since={since} onConsent={setSince} />;
+  describe: describeBodyEvent,
+  Section({ life }) {
+    return (
+      <Body
+        since={settingsOf(life.data, life.ownerId)?.healthConnectSince ?? null}
+        importState={() => loadImportState(localStorage, life.ownerId)}
+        onConsent={(since) => openImport(life, localStorage).saveConsent(since)}
+        onReading={() => openImport(life, localStorage).save}
+      />
+    );
   },
 };
