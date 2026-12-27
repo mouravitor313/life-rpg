@@ -170,7 +170,12 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
     [store, group, refresh],
   );
 
+  const clears = useRef(0);
+  /** Muda a cada `clear()`: quem começou antes de sair da conta não deve gravar depois. */
+  const clearCount = useCallback(() => clears.current, []);
+
   const clear = useCallback(() => {
+    clears.current++;
     store.clear();
     group.clear();
     // Sem o cache, o cursor pularia o que saiu da fila sem ter sido enviado.
@@ -181,6 +186,6 @@ export function useLifeRpg(client: SupabaseClient, userId: string) {
   const sheet = useMemo(() => buildSheet(ledger), [ledger]);
   return {
     ownerId: userId, events, data, ledger, sheet, pending, sync, error,
-    history, record, save, commit, commitMany, syncNow, clear,
+    history, record, save, commit, commitMany, syncNow, clear, clearCount,
   };
 }

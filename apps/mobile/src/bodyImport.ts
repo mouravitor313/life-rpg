@@ -75,6 +75,41 @@ export interface ImportTarget {
   syncNow(): Promise<boolean>;
 }
 
+/**
+ * PROBLEMA: sair da conta com uma leitura em andamento gravava peso, evento e cursor depois da
+ * limpeza, e deixava dados de saúde no aparelho.
+ * SOLUÇÃO: abra uma por leitura, antes de ler. Se `clear()` rodar no meio, ela recusa toda gravação,
+ * dos registros ao cursor. O componente montado não serve de sinal: ele sobrevive a `clear()`.
+ * PROVA: a conferência e a gravação local acontecem no mesmo passo síncrono, sem brecha entre elas.
+ * Testes em "sair da conta durante a leitura".
+ * FONTES: review do PR 76, achado em `bodyImport.ts:128`.
+ */
+export function openImport(life: ImportTarget & { clearCount(): number }, kv: KeyValueStore) {
+  const opened = life.clearCount();
+  const check = () => {
+    if (life.clearCount() !== opened) throw new ImportError('Você saiu da conta durante a leitura. Nada mais foi guardado.');
+  };
+  const target: ImportTarget = {
+    ownerId: life.ownerId,
+    syncNow: () => life.syncNow(),
+    async commitMany(table, plan) {
+      check();
+      await life.commitMany(table, plan);
+    },
+  };
+  const guarded: KeyValueStore = {
+    getItem: (key) => kv.getItem(key),
+    setItem(key, value) {
+      check();
+      kv.setItem(key, value);
+    },
+  };
+  return {
+    saveConsent: (since: string | null) => saveConsent(since, target, guarded),
+    save: (reading: BodyReading, missing: readonly BodyKind[]) => importReading(reading, missing, target, guarded),
+  };
+}
+
 const SYNC_WAIT_MS = 10_000;
 
 /**
@@ -157,7 +192,15 @@ export async function importReading(
   await target.commitMany('weights', withConsent((data, history, since) => {
     const ctx = { ownerId, since, now };
     const plan = planImport(data.weights, weights, history, ctx);
-    const warned = data.weights.filter((r) => deleted.has(r.id));
+    // PROBLEMA: o aviso de exclusão vem uma vez só. Se o evento da pesagem não estava no histórico
+    // naquela hora (fila enviada, download falhou), ele nunca era anulado.
+    // SOLUÇÃO: os já excluídos passam por aqui em toda importação; `deleteImported` não os altera.
+    // PROVA: com o histórico completo, `eventsFor` repõe a anulação uma vez e depois devolve vazio.
+    // Teste "anula depois o evento que faltava no histórico quando o aviso chegou".
+    // FONTES: ADR 05, "Registro excluído: anula o evento dele"; review do PR 76.
+    const warned = data.weights.filter(
+      (r) => deleted.has(r.id) || (r.source === 'health-connect' && r.deletedAt !== null),
+    );
     const gone = warned.map((r) => deleteImported(r, now));
     return {
       records: [...plan.records, ...gone.filter((r, i) => r !== warned[i])],

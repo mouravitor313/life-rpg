@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as HealthConnect from 'react-native-health-connect';
 import {
-  describeBodyEvent, ImportError, importReading, loadImportState, readOptions, saveConsent, settingsOf, type ImportState,
+  describeBodyEvent, ImportError, loadImportState, openImport, readOptions, settingsOf, type ImportState,
 } from './bodyImport';
 import { HISTORY_DAYS, isEmpty, readHealthConnect, type BodyKind, type BodyReading, type HealthStatus } from './healthConnect';
 import type { ModuleScreen } from './screens';
@@ -19,8 +19,8 @@ interface Props {
   importState(): ImportState;
   /** Guarda o aceite, ou nulo ao desconectar. */
   onConsent(since: string | null): Promise<void>;
-  /** Grava a leitura e devolve quantos registros vieram inválidos. */
-  onReading(reading: BodyReading, missing: readonly BodyKind[]): Promise<number>;
+  /** Chamada antes de ler. O que ela devolve grava a leitura e diz quantos registros vieram inválidos. */
+  onReading(): (reading: BodyReading, missing: readonly BodyKind[]) => Promise<number>;
 }
 
 /** Só texto próprio: a mensagem original poderia citar um valor de saúde. */
@@ -45,12 +45,13 @@ function useHealthConnect(props: Props) {
     setBusy(true);
     try {
       const now = new Date();
+      const save = latest.current.onReading();
       const next = await readHealthConnect(HealthConnect, { now, ask, ...readOptions(latest.current.importState(), now) });
       await consent;
       if (!alive.current) return;
       setStatus(next);
       if (next.kind !== 'connected') return;
-      const invalid = await latest.current.onReading(next.reading, next.missing);
+      const invalid = await save(next.reading, next.missing);
       if (!alive.current) return;
       setRefused(invalid);
       setLastReadAt(latest.current.importState().readAt);
@@ -263,8 +264,8 @@ export const bodyScreen: ModuleScreen = {
       <Body
         since={settingsOf(life.data, life.ownerId)?.healthConnectSince ?? null}
         importState={() => loadImportState(localStorage, life.ownerId)}
-        onConsent={(since) => saveConsent(since, life, localStorage)}
-        onReading={(reading, missing) => importReading(reading, missing, life, localStorage)}
+        onConsent={(since) => openImport(life, localStorage).saveConsent(since)}
+        onReading={() => openImport(life, localStorage).save}
       />
     );
   },

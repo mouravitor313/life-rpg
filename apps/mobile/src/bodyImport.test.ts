@@ -6,7 +6,7 @@ import {
 import { FAKE_OWNER, fakeHealthConnect } from '@life-rpg/module-corpo/testing';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  clearImportState, describeBodyEvent, ImportError, importReading, loadImportState, readOptions, saveConsent,
+  clearImportState, describeBodyEvent, ImportError, importReading, loadImportState, openImport, readOptions, saveConsent,
   type ImportTarget,
 } from './bodyImport';
 import type { BodyKind, BodyReading } from './healthConnect';
@@ -31,7 +31,7 @@ function server() {
   const rows = new Map<string, Map<string, { id: string }>>();
   const of = (table: string) => rows.get(table) ?? rows.set(table, new Map()).get(table)!;
   const events = new Map<string, LifeEvent>();
-  return { of, events, online: true };
+  return { of, events, online: true, eventsDownload: true };
 }
 
 function device(remote = server()) {
@@ -52,7 +52,10 @@ function device(remote = server()) {
   const store = createEventStore({
     kv, registry, namespace: FAKE_OWNER,
     remote: {
-      list: net(() => [...remote.events.values()]),
+      list: net(() => {
+        if (!remote.eventsDownload) throw new Error('download falhou');
+        return [...remote.events.values()];
+      }),
       push: (list) => net(() => list.forEach((e) => remote.events.has(e.id) || remote.events.set(e.id, e)))(),
       listLedger: async () => [], upsertLedger: async () => {}, removeLedger: async () => {},
     },
@@ -196,6 +199,25 @@ describe('exclusão na origem', () => {
     expect(d.store.events()).toHaveLength(2);
   });
 
+  it('anula depois o evento que faltava no histórico quando o aviso chegou', async () => {
+    const d = device();
+    await d.accept();
+    d.remote.online = false;
+    await d.read(reading(DAY1, { weights: [weight('a')] }));
+    // A rede volta instável: a fila de eventos sai, mas o histórico não desce.
+    d.remote.online = true;
+    d.remote.eventsDownload = false;
+    await d.read(reading(DAY2, {}, { deletedWeights: ['a'] }));
+    expect(d.store.events()).toEqual([]);
+
+    d.remote.eventsDownload = true;
+    await d.read(reading(DAY3, {}));
+    await d.read(reading(DAY3, {}));
+    expect(d.types()).toEqual([]);
+    expect(d.store.events()).toHaveLength(2); // a pesagem e uma anulação só
+    expect(d.group.items().weights).toMatchObject([{ kg: null, deletedAt: DAY2 }]);
+  });
+
   it('sumir da leitura, sem aviso, não exclui', async () => {
     const d = device();
     await d.accept();
@@ -253,6 +275,72 @@ describe('consentimento', () => {
     d.remote.online = false;
     await expect(d.accept()).rejects.toBeInstanceOf(ImportError);
     expect(d.group.pendingCount()).toBe(0);
+  });
+});
+
+describe('sair da conta durante a leitura', () => {
+  const data = { weights: [weight('a')], steps: [{ day: '2026-03-10', total: 9000 }] };
+
+  /** Aparelho conectado, com `clear()` igual ao do app. */
+  async function signedIn() {
+    const d = device();
+    await d.accept();
+    let clears = 0;
+    const life = { ...d.target, clearCount: () => clears };
+    const signOut = () => {
+      clears++;
+      d.store.clear();
+      d.group.clear();
+      clearImportState(d.kv, FAKE_OWNER);
+    };
+    const nothingKept = () => {
+      expect(d.group.items()).toMatchObject({ weights: [], steps: [] });
+      expect(d.store.events()).toEqual([]);
+      expect(d.state()).toEqual({ synced: false, readAt: null, stepsReadAt: null, weightToken: null });
+    };
+    return { d, life, signOut, nothingKept };
+  }
+
+  it('enquanto espera a sincronização: nada é gravado', async () => {
+    const { d, life, signOut, nothingKept } = await signedIn();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const syncNow = async () => {
+      await held;
+      return d.target.syncNow(); // o download em curso regrava o cache, com o aceite
+    };
+    const saving = openImport({ ...life, syncNow }, d.kv).save(reading(DAY1, data), []);
+    signOut();
+    release();
+    await expect(saving).rejects.toBeInstanceOf(ImportError);
+    expect(d.group.items().bodySettings).toHaveLength(1);
+    nothingKept();
+  });
+
+  it('enquanto lê o Health Connect, ou entre uma gravação e outra: nada mais é gravado', async () => {
+    const { d, life, signOut, nothingKept } = await signedIn();
+    const { save } = openImport(life, d.kv);
+    signOut();
+    await expect(save(reading(DAY1, data), [])).rejects.toBeInstanceOf(ImportError);
+    nothingKept();
+
+    const other = await signedIn();
+    const leaving: typeof other.life = {
+      ...other.life,
+      async commitMany(table, plan) {
+        await other.life.commitMany(table, plan);
+        other.signOut();
+      },
+    };
+    await expect(openImport(leaving, other.d.kv).save(reading(DAY1, data), [])).rejects.toBeInstanceOf(ImportError);
+    other.nothingKept();
+  });
+
+  it('uma leitura começada depois grava normalmente', async () => {
+    const { d, life, signOut } = await signedIn();
+    signOut();
+    expect(await openImport(life, d.kv).save(reading(DAY1, data), [])).toBe(0);
+    expect(d.group.items().weights).toHaveLength(1);
   });
 });
 
