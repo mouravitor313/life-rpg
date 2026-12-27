@@ -21,7 +21,7 @@ export async function createDatabase() {
     insert into auth.users values ('${OWNER}'), ('${STRANGER}');
   `)
   await db.exec(migration('20261226212034_estudos.sql'))
-  await db.exec(migration('20261226233000_estudos_extractions.sql'))
+  await db.exec(migration('20261227003341_estudos_extractions.sql'))
 
   /** Roda como o PostgREST: no papel do usuário, com o id dele, numa transação. */
   const as = <T = Record<string, unknown>>(user: string | null, sql: string, params: unknown[] = []) =>
