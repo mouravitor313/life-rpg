@@ -17,9 +17,15 @@ interface Fake {
   pages?: { records: object[]; pageToken?: string }[];
   /** Total por início do intervalo. */
   steps?: Record<string, { COUNT_TOTAL: number; dataOrigins: string[] }>;
+  /** Resposta por cursor; o pedido sem cursor usa a chave vazia. */
+  changes?: Record<string, object>;
 }
 
-function fakeClient({ sdk = 3, granted = BOTH, afterAsk = granted, pages = [{ records: [] }], steps = {} }: Fake = {}) {
+const change = (over: object = {}) => ({
+  upsertionChanges: [], deletionChanges: [], nextChangesToken: 'novo', changesTokenExpired: false, hasMore: false, ...over,
+});
+
+function fakeClient({ sdk = 3, granted = BOTH, afterAsk = granted, pages = [{ records: [] }], steps = {}, changes = {} }: Fake = {}) {
   let current = granted;
   const client = {
     getSdkStatus: vi.fn(async () => sdk),
@@ -29,6 +35,7 @@ function fakeClient({ sdk = 3, granted = BOTH, afterAsk = granted, pages = [{ re
     readRecords: vi.fn(async (_type: string, options: { pageToken?: string }) => pages[Number(options.pageToken ?? 0)]),
     aggregateRecord: vi.fn(async (request: { timeRangeFilter: { startTime: string; endTime: string } }) =>
       steps[request.timeRangeFilter.startTime] ?? { COUNT_TOTAL: 0, dataOrigins: [] }),
+    getChanges: vi.fn(async ({ changesToken = '' }: { changesToken?: string }) => changes[changesToken] ?? change()),
   };
   return { ...client, api: client as unknown as HealthConnectClient };
 }
@@ -114,6 +121,64 @@ describe('peso', () => {
   it('pesagem sem id não entra', async () => {
     const fake = fakeClient({ pages: [{ records: [{ ...weighing('', '2026-03-01T10:00:00Z', 1000) }] }] });
     expect((await readHealthConnect(fake.api, { now: NOW })).kind).toBe('error');
+  });
+});
+
+describe('cursor de mudanças de peso', () => {
+  const readWith = async (fake: ReturnType<typeof fakeClient>, weightToken: string | null) => {
+    const status = await readHealthConnect(fake.api, { now: NOW, weightToken });
+    if (status.kind !== 'connected') throw new Error(`esperava conectado, veio ${status.kind}`);
+    return status.reading;
+  };
+  const upsert = (...args: Parameters<typeof weighing>) => ({ record: weighing(...args) });
+
+  it('sem cursor, cria um só para peso antes de ler a janela', async () => {
+    const fake = fakeClient();
+    expect((await readWith(fake, null)).weightToken).toBe('novo');
+    expect(fake.getChanges.mock.calls).toEqual([[{ recordTypes: ['Weight'] }]]);
+    expect(fake.getChanges.mock.invocationCallOrder[0]).toBeLessThan(fake.readRecords.mock.invocationCallOrder[0]!);
+  });
+
+  it('junta todas as páginas de mudanças à janela, sem repetir nem trazer o excluído', async () => {
+    const fake = fakeClient({
+      pages: [{ records: [weighing('b', '2026-03-02T10:00:00Z', 2000)] }],
+      changes: {
+        t1: change({
+          upsertionChanges: [upsert('b', '2026-03-02T10:00:00Z', 1999), upsert('x', '2026-03-03T10:00:00Z', 3000)],
+          nextChangesToken: 't2', hasMore: true,
+        }),
+        t2: change({
+          upsertionChanges: [upsert('antiga', '2026-01-02T10:00:00Z', 1000)],
+          deletionChanges: [{ recordId: 'x' }], nextChangesToken: 't3',
+        }),
+      },
+    });
+    const reading = await readWith(fake, 't1');
+    expect(reading.weights).toMatchObject([{ externalId: 'antiga' }, { externalId: 'b', value: 2000 }]);
+    expect(reading).toMatchObject({ deletedWeights: ['x'], weightToken: 't3' });
+  });
+
+  it('cursor vencido ou recusado é trocado, e a janela é relida', async () => {
+    const pages = [{ records: [weighing('a', '2026-03-01T10:00:00Z', 1000)] }];
+    const expired = fakeClient({ pages, changes: { velho: change({ changesTokenExpired: true, nextChangesToken: '' }) } });
+    expect(await readWith(expired, 'velho')).toMatchObject({ weightToken: 'novo', weights: [{ externalId: 'a' }] });
+
+    const refused = fakeClient({ pages });
+    refused.getChanges.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'ARGUMENT_VALIDATION_ERROR' }));
+    expect(await readWith(refused, 'velho')).toMatchObject({ weightToken: 'novo', weights: [{ externalId: 'a' }] });
+  });
+
+  it('falha passageira não troca o cursor: as exclusões se perderiam', async () => {
+    const fake = fakeClient();
+    fake.getChanges.mockRejectedValue(Object.assign(new Error('x'), { code: 'RATE_LIMIT_EXCEEDED' }));
+    expect((await readHealthConnect(fake.api, { now: NOW, weightToken: 't1' })).kind).toBe('error');
+    expect(fake.getChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem permissão para peso, não toca no cursor', async () => {
+    const fake = fakeClient({ granted: [read('Steps')] });
+    expect((await readWith(fake, 't1')).weightToken).toBeNull();
+    expect(fake.getChanges).not.toHaveBeenCalled();
   });
 });
 

@@ -1,7 +1,7 @@
 import { createRegistry, defineModule, type LifeEvent } from '@life-rpg/core'
 import { describe, expect, it } from 'vitest'
 import {
-  commitChange, createEventStore, createTableGroup, type EventRemote, type KeyValueStore, type TableRemote, type TableSpec,
+  commitChange, commitMany, createEventStore, createTableGroup, type EventRemote, type KeyValueStore, type TableRemote, type TableSpec,
 } from './index.ts'
 
 interface Book { id: string; title: string }
@@ -147,5 +147,26 @@ describe('estado e eventos juntos', () => {
     expect(sent).toEqual([event(1).id, event(2).id])
     expect((await commitChange(store, save, [event(2)]))[1]).toBeNull()
     expect((await commitChange(store, save, []))[1]).toBeNull()
+  })
+
+  it('em lote, planeja com o que está no aparelho e não espera a rede', async () => {
+    const { group, store, sent } = withEvents()
+    await group.save('books', { id: 'a', title: 'um' })
+    const { sending } = await commitMany(store, group, 'books', ({ books: [first] }, history) => ({
+      records: [{ id: 'a', title: `${first!.title} e ${history.length}` }, { id: 'b', title: 'dois' }],
+      events: [event(1), event(2)],
+    }))
+    expect(group.items().books).toEqual([{ id: 'a', title: 'um e 0' }, { id: 'b', title: 'dois' }])
+    expect(store.events()).toHaveLength(2)
+    expect((await sending)![0]).toMatchObject({ sent: 2, error: null })
+    expect(sent).toHaveLength(2)
+    expect(await commitMany(store, group, 'books', () => ({ records: [], events: [] }))).toEqual({ sending: null })
+  })
+
+  it('em lote, falha se o evento não foi gravado no aparelho', async () => {
+    const { group, store } = withEvents()
+    const unknown = { ...event(1), type: 't.desconhecido' }
+    await expect(commitMany(store, group, 'books', () => ({ records: [], events: [unknown] }))).rejects.toThrow()
+    expect(store.events()).toEqual([])
   })
 })
