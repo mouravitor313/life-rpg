@@ -17,6 +17,7 @@ const plain = (content: string, title: string | null, chapters: Chapter[]): Extr
   content: cleanContent(content),
   textPages: null,
   textComplete: content.length <= CONTENT_MAX,
+  textStop: content.length <= CONTENT_MAX ? null : 'size',
 })
 
 export const readPlainText = (text: string): Extracted => plain(text, null, [])

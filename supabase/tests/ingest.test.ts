@@ -1,7 +1,7 @@
 import { extractionState, extractionsTable, filePath, libraryTable, type LibraryItem } from '@life-rpg/module-estudos'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createHandler } from '../functions/ingest/handler.ts'
+import { createHandler, PDF_MAX_BYTES } from '../functions/ingest/handler.ts'
 import type { Network } from '../functions/ingest/link.ts'
 import { createDatabase, OWNER, STRANGER } from './database.ts'
 import { fakePdf } from './pdf.ts'
@@ -100,12 +100,15 @@ const extraction = async (id: string) => {
   const row = await one(`select to_json(e) as row from (select ${extractionsTable.columns} from public.estudos_extractions where id = '${id}') e`)
   return row && extractionsTable.fromRow(row['row'] as Parameters<typeof extractionsTable.fromRow>[0])
 }
-const storePdf = (bytes: Uint8Array<ArrayBuffer>) => files.set(filePath(OWNER, PDF_ID), bytes)
+const storePdf = async (bytes: Uint8Array<ArrayBuffer>) => {
+  files.set(filePath(OWNER, PDF_ID), bytes)
+  await database.as(OWNER, `update public.estudos_items set file_size = ${bytes.length} where id = '${PDF_ID}'`)
+}
 const book = () => fakePdf({ title: 'Livro', pages: [['texto secreto'], ['fim']], outline: [{ title: 'Capítulo secreto', page: 1, children: [{ title: 'Seção', page: 2 }] }] })
 
 describe('extração', () => {
   it('PDF com sumário vira lista de capítulos que o app lê', async () => {
-    storePdf(book())
+    await storePdf(book())
     expect(await ingest(PDF_ID)).toEqual({ status: 200, body: { status: 'ready' } })
     const result = await extraction(PDF_ID)
     expect(result).toMatchObject({ status: 'ready', title: 'Livro', pageCount: 2, textPages: 2, textComplete: true, attemptId: attempt(1) })
@@ -113,6 +116,7 @@ describe('extração', () => {
       kind: 'ready',
       message: '2 capítulos e seções encontrados. Texto extraído.',
       chapters: [{ title: 'Capítulo secreto', level: 1, page: 1 }, { title: 'Seção', level: 2, page: 2 }],
+      action: null,
     })
     expect(await one('select content from public.estudos_extractions')).toEqual({ content: 'texto secreto\n\nfim' })
     expect(logs).toEqual([])
@@ -124,26 +128,26 @@ describe('extração', () => {
     await ingest(LINK_ID, { site: network('application/pdf', book()) })
     expect(await extraction(LINK_ID)).toMatchObject({ status: 'ready', title: 'Livro', pageCount: 2 })
     expect((await ingest(LINK_ID, { site: network('text/html', 'x', '169.254.169.254') })).body).toEqual({ status: 'error', errorCode: 'link_blocked' })
-    // O resultado antigo não fica misturado com o erro novo.
-    expect(await extraction(LINK_ID)).toMatchObject({ status: 'error', errorCode: 'link_blocked', title: null, chapters: [], textLength: 0 })
+    // O erro novo não apaga o que já havia.
+    expect(await extraction(LINK_ID)).toMatchObject({ status: 'error', errorCode: 'link_blocked', title: 'Livro', pageCount: 2, textPages: 2 })
   })
 
   it('PDF corrompido ou sumido vira erro, o material não muda e tentar de novo resolve', async () => {
-    const before = await item(PDF_ID)
     await ingest(PDF_ID)
     expect(await extraction(PDF_ID)).toMatchObject({ status: 'error', errorCode: 'file_missing' })
-    storePdf(new TextEncoder().encode('%PDF-1.7 lixo'))
+    await storePdf(new TextEncoder().encode('%PDF-1.7 lixo'))
+    const before = await item(PDF_ID)
     await ingest(PDF_ID, { attemptId: attempt(2) })
     expect(await extraction(PDF_ID)).toMatchObject({ status: 'error', errorCode: 'pdf_invalid' })
     expect(await item(PDF_ID)).toEqual(before)
     expect(files.size).toBe(1)
-    storePdf(book())
+    await storePdf(book())
     await ingest(PDF_ID, { attemptId: attempt(3) })
     expect(await extraction(PDF_ID)).toMatchObject({ status: 'ready', errorCode: null })
   })
 
   it('nada do material vai para o log', async () => {
-    storePdf(new TextEncoder().encode('%PDF-1.7 texto secreto'))
+    await storePdf(new TextEncoder().encode('%PDF-1.7 texto secreto'))
     await ingest(PDF_ID)
     await ingest(LINK_ID, { site: network('application/zip', 'secreto') })
     intercept = (method) => (method === 'POST' ? Response.json({ message: 'segredo' }, { status: 500 }) : undefined)
@@ -154,7 +158,7 @@ describe('extração', () => {
 
 describe('falha no meio', () => {
   it('derrubada antes de terminar: fica "processando", vence e dá para tentar de novo', async () => {
-    storePdf(book())
+    await storePdf(book())
     intercept = (method) => {
       if (method === 'PATCH') throw new TypeError('derrubada')
       return undefined
@@ -169,17 +173,17 @@ describe('falha no meio', () => {
   })
 
   it('derrubada durante o texto: os capítulos já estão gravados', async () => {
-    storePdf(book())
+    await storePdf(book())
     let updates = 0
     intercept = (method) => (method === 'PATCH' && ++updates > 1 ? Response.json({ message: 'caiu' }, { status: 500 }) : undefined)
     expect((await ingest(PDF_ID)).body).toEqual({ status: 'ready' })
     const result = await extraction(PDF_ID)
-    expect(result).toMatchObject({ status: 'ready', textPages: 0, textComplete: false })
+    expect(result).toMatchObject({ status: 'ready', textPages: null, textComplete: false })
     expect(result?.chapters).toHaveLength(2)
   })
 
   it('tentativa antiga que termina depois não sobrescreve a nova', async () => {
-    storePdf(book())
+    await storePdf(book())
     let release = () => {}
     const held = new Promise<void>((done) => (release = done))
     const slow = network()
@@ -197,6 +201,71 @@ describe('falha no meio', () => {
       site: { ...site, resolve: async () => { await database.as(OWNER, `update public.estudos_items set deleted_at = now() where id = '${LINK_ID}'`); return ['93.184.215.14'] } },
     })
     expect(await extraction(LINK_ID)).toBeUndefined()
+  })
+})
+
+describe('nova tentativa', () => {
+  const content = async () => (await one('select content from public.estudos_extractions'))?.['content']
+
+  it('que falha, no começo ou no meio, não apaga capítulos nem texto', async () => {
+    await storePdf(book())
+    await ingest(PDF_ID)
+    const good = await extraction(PDF_ID)
+    const kept = { title: good!.title, chapters: good!.chapters, pageCount: 2, textPages: 2, textComplete: true, textLength: good!.textLength }
+
+    files.clear()
+    await ingest(PDF_ID, { attemptId: attempt(2) })
+    expect(await extraction(PDF_ID)).toMatchObject({ ...kept, status: 'error', errorCode: 'file_missing' })
+
+    files.set(filePath(OWNER, PDF_ID), book())
+    let updates = 0
+    const failFrom = (n: number) => { updates = 0; intercept = (method) => (method === 'PATCH' && ++updates >= n ? Response.json({ message: 'caiu' }, { status: 500 }) : undefined) }
+    failFrom(1)
+    await ingest(PDF_ID, { attemptId: attempt(3) })
+    expect(await extraction(PDF_ID)).toMatchObject({ ...kept, status: 'processing' })
+    failFrom(2)
+    await ingest(PDF_ID, { attemptId: attempt(4) })
+    expect(await extraction(PDF_ID)).toMatchObject({ ...kept, status: 'ready' })
+    expect(await content()).toBe('texto secreto\n\nfim')
+  })
+
+  it('completa o texto que faltou, e um resultado pior não substitui o melhor', async () => {
+    await storePdf(book())
+    let updates = 0
+    intercept = (method) => (method === 'PATCH' && ++updates > 1 ? Response.json({ message: 'caiu' }, { status: 500 }) : undefined)
+    await ingest(PDF_ID)
+    expect(await extraction(PDF_ID)).toMatchObject({ status: 'ready', textLength: 0, textComplete: false })
+    intercept = () => undefined
+    await ingest(PDF_ID, { attemptId: attempt(2) })
+    expect(await extraction(PDF_ID)).toMatchObject({ textPages: 2, textComplete: true })
+
+    // Servidor lento: cada consulta ao relógio passa do prazo.
+    const best = await extraction(PDF_ID)
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 5000))
+    await ingest(PDF_ID, { attemptId: attempt(3) })
+    vi.mocked(performance.now).mockRestore()
+    expect(await extraction(PDF_ID)).toEqual({ ...best, attemptId: attempt(3), startedAt: expect.any(String) })
+  })
+
+  it('de um arquivo trocado começa do zero', async () => {
+    await storePdf(book())
+    await ingest(PDF_ID)
+    await storePdf(new TextEncoder().encode('%PDF-1.7 lixo'))
+    await database.as(OWNER, `update public.estudos_items set file_uploaded_at = now() + interval '1 minute' where id = '${PDF_ID}'`)
+    await ingest(PDF_ID, { attemptId: attempt(2) })
+    expect(await extraction(PDF_ID)).toMatchObject({ status: 'error', errorCode: 'pdf_invalid', title: null, chapters: [], textLength: 0 })
+  })
+
+  it('PDF acima do limite é recusado antes do download, e o que cresceu também', async () => {
+    await storePdf(book())
+    await database.as(OWNER, `update public.estudos_items set file_size = ${PDF_MAX_BYTES + 1} where id = '${PDF_ID}'`)
+    const paths: string[] = []
+    intercept = (_, path) => void paths.push(path) as undefined
+    expect((await ingest(PDF_ID)).body).toEqual({ status: 'error', errorCode: 'pdf_too_large' })
+    expect(paths.some((p) => p.startsWith('/storage'))).toBe(false)
+    await database.as(OWNER, `update public.estudos_items set file_size = 10 where id = '${PDF_ID}'`)
+    expect((await ingest(PDF_ID)).body).toEqual({ status: 'error', errorCode: 'pdf_invalid' })
   })
 })
 

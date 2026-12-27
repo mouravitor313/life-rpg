@@ -8,6 +8,7 @@ create table public.estudos_extractions (
   attempt_id    uuid not null,                -- só a tentativa mais recente grava o resultado
   status        text not null check (status in ('processing', 'ready', 'error')),
   error_code    text check (char_length(error_code) <= 40),
+  source_uploaded_at timestamptz,             -- qual envio do PDF foi lido; nulo em link
   started_at    timestamptz not null,         -- `processing` antigo = interrompido; quem calcula é a tela
   title         text check (char_length(title) between 1 and 300),
   -- Lista de {title, level, page}, em ordem de leitura.
@@ -15,6 +16,7 @@ create table public.estudos_extractions (
   page_count    integer check (page_count > 0),
   text_pages    integer check (text_pages >= 0), -- páginas do PDF já lidas; nulo em artigo
   text_complete boolean not null default false,
+  text_stop     text check (text_stop in ('size', 'time')), -- por que o texto parou antes do fim
   content       text not null default '' check (char_length(content) <= 1000000), -- os apps não baixam esta coluna
   text_length   integer generated always as (char_length(content)) stored,
   check ((status = 'error') = (error_code is not null))

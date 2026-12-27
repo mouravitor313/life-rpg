@@ -46,12 +46,16 @@ describe('PDF', () => {
     }
   })
 
+  it('com senha: erro próprio', async () => {
+    await expect(readPdf(fakePdf({ pages, locked: true }), ignore)).rejects.toMatchObject({ code: 'pdf_password' })
+  })
+
   it('sem tempo: entrega os capítulos e diz em que página o texto parou', async () => {
     let now = 0
     // Cada consulta ao relógio "gasta" um quarto do prazo do texto.
     const result = await readPdf(fakePdf({ pages: Array.from({ length: 20 }, () => ['x']), outline: [{ title: 'A', page: 1 }] }), ignore, () => (now += TEXT_DEADLINE_MS / 4))
     expect(result.chapters).toHaveLength(1)
-    expect(result.textComplete).toBe(false)
+    expect(result).toMatchObject({ textComplete: false, textStop: 'time' })
     expect(result.textPages).toBeLessThan(20)
   })
 

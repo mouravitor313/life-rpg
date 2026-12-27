@@ -1,5 +1,5 @@
 import {
-  addLink, addPdf, checkPdf, deletePdf, describeLibraryEvent, displayTitle, extractionState, fileLost, FileNotFoundError,
+  addLink, addPdf, checkPdf, createSerialQueue, deletePdf, describeLibraryEvent, displayTitle, extractionState, fileLost, FileNotFoundError,
   isFileMissing, ITEM_KIND_LABELS, ITEM_KINDS, itemDetail, listLibrary, PDF_HEAD_BYTES, pdfUrl, removeItem,
   requestExtraction, sendPdf, TITLE_MAX, titleFromFile,
   type Extraction, type ExtractionState, type ItemKind, type LibraryChange, type LibraryItem, type LocalFailure,
@@ -10,6 +10,8 @@ import type { ModuleScreen } from './screens.ts'
 import { supabase } from './supabase.ts'
 
 const PAGE = 8
+/** Uma extração por vez neste app; veja `createSerialQueue`. */
+const enqueue = createSerialQueue()
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 async function checkFile(file: File) {
@@ -34,8 +36,8 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   /** Arquivos cujo envio falhou, para tentar de novo sem escolher outra vez. Somem ao fechar o app. */
   const files = useRef(new Map<string, File>())
-  /** Extrações pedidas neste aparelho: a tentativa em andamento ou a falha que só ele viu. */
-  const [attempts, setAttempts] = useState<Record<string, LocalFailure | 'running'>>({})
+  /** Extrações pedidas neste aparelho: a que espera a vez, a em andamento ou a falha que só ele viu. */
+  const [attempts, setAttempts] = useState<Record<string, LocalFailure | 'waiting' | 'running'>>({})
   const list = listLibrary(items)
   const results = new Map(extractions.map((e) => [e.id, e]))
 
@@ -62,10 +64,13 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
   async function extract(item: LibraryItem) {
     if (item.kind === 'video') return
     const attemptId = crypto.randomUUID()
-    setAttempts((all) => ({ ...all, [item.id]: 'running' }))
+    setAttempts((all) => ({ ...all, [item.id]: 'waiting' }))
     let failure: LocalFailure | null = null
     try {
-      await requestExtraction(supabase!, item.id, attemptId)
+      await enqueue(() => {
+        setAttempts((all) => ({ ...all, [item.id]: 'running' }))
+        return requestExtraction(supabase!, item.id, attemptId)
+      })
     } catch (e) {
       failure = { attemptId, message: messageOf(e) }
     }
@@ -162,8 +167,8 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
               {!missing && (
                 <Chapters
                   title={title}
-                  running={attempt === 'running'}
-                  state={extractionState(item, extraction, new Date(), attempt === 'running' ? undefined : attempt)}
+                  pending={typeof attempt === 'string' ? attempt : null}
+                  state={extractionState(item, extraction, new Date(), typeof attempt === 'string' ? undefined : attempt)}
                   onExtract={() => void extract(item)}
                 />
               )}
@@ -182,44 +187,46 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
 
 interface ChaptersProps {
   title: string
-  running: boolean
+  pending: 'waiting' | 'running' | null
   state: ExtractionState
   onExtract(): void
 }
 
 /** Estado da extração e capítulos. Os títulos vêm do material: só entram como texto, nunca como HTML. */
-function Chapters({ title, running, state, onExtract }: ChaptersProps) {
-  if (running || state.kind === 'processing') {
-    return <p className="extraction muted" role="status">Extraindo título, capítulos e texto…</p>
-  }
-  if (state.kind === 'ready') {
-    return (
-      <div className="extraction">
-        <p className="muted">{state.message}</p>
-        {state.chapters.length > 0 && (
-          <details>
-            <summary aria-label={`Ver capítulos de ${title}`}>Ver capítulos</summary>
-            <ol>
-              {state.chapters.map((chapter, i) => (
-                <li key={i} style={{ paddingLeft: (chapter.level - 1) * 16 }}>
-                  <span>{chapter.title}</span>
-                  {chapter.page !== null && <span className="muted">p. {chapter.page}</span>}
-                </li>
-              ))}
-            </ol>
-          </details>
-        )}
-      </div>
-    )
-  }
+function Chapters({ title, pending, state, onExtract }: ChaptersProps) {
   const failed = state.kind === 'failed'
   return (
     <div className="extraction">
-      <p className={failed ? 'late' : 'muted'} role={failed ? 'alert' : undefined}>{state.message}</p>
-      {state.kind !== 'unsupported' && (
-        <button className="link" aria-label={`${failed ? 'Tentar de novo a extração de' : 'Extrair capítulos de'} ${title}`} onClick={onExtract}>
-          {failed ? 'Tentar de novo' : 'Extrair capítulos'}
-        </button>
+      {pending === 'waiting' ? (
+        <p className="muted" role="status">Na fila: uma extração por vez…</p>
+      ) : pending === 'running' || state.kind === 'processing' ? (
+        <p className="muted" role="status">Extraindo título, capítulos e texto…</p>
+      ) : (
+        <>
+          <p className={failed ? 'late' : 'muted'} role={failed ? 'alert' : undefined}>{state.message}</p>
+          {state.action && (
+            <button
+              className="link"
+              aria-label={`${state.action === 'retry' ? 'Tentar de novo a extração de' : 'Extrair capítulos de'} ${title}`}
+              onClick={onExtract}
+            >
+              {state.action === 'retry' ? 'Tentar de novo' : 'Extrair capítulos'}
+            </button>
+          )}
+        </>
+      )}
+      {state.chapters.length > 0 && (
+        <details>
+          <summary aria-label={`Ver capítulos de ${title}`}>Ver capítulos</summary>
+          <ol>
+            {state.chapters.map((chapter, i) => (
+              <li key={i} style={{ paddingLeft: (chapter.level - 1) * 16 }}>
+                <span>{chapter.title}</span>
+                {chapter.page !== null && <span className="muted">p. {chapter.page}</span>}
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   )

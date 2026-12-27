@@ -31,6 +31,7 @@ export interface Page {
  * outro lugar. O runtime não oferece `fetch` com endereço fixo, então o HTTP/1.1 é lido aqui.
  */
 export async function fetchLink(link: string, network: Network, timeoutMs = LINK_TIMEOUT_MS): Promise<Page> {
+  const deadline = Date.now() + timeoutMs
   let current: Connection | null = null
   let expired = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -53,7 +54,7 @@ export async function fetchLink(link: string, network: Network, timeoutMs = LINK
       current = connection
       if (expired) connection.close()
       try {
-        const next = await request(connection, target)
+        const next = await request(connection, target, deadline)
         if (typeof next !== 'string') return next
         url = next
       } finally {
@@ -98,7 +99,7 @@ async function pickAddress(host: string, network: Network): Promise<string> {
 }
 
 /** Faz o GET e devolve a página ou, em redirecionamento, o próximo endereço. */
-async function request(connection: Connection, url: URL): Promise<Page | string> {
+async function request(connection: Connection, url: URL, deadline: number): Promise<Page | string> {
   const writer = connection.writable.getWriter()
   await writer.write(
     new TextEncoder().encode(
@@ -108,7 +109,7 @@ async function request(connection: Connection, url: URL): Promise<Page | string>
   )
   writer.releaseLock()
 
-  const source = new Source(connection.readable.getReader())
+  const source = new Source(connection.readable.getReader(), deadline)
   let head = await readHead(source)
   while (head.status >= 100 && head.status < 200) head = await readHead(source)
   const { status, headers } = head
@@ -126,24 +127,43 @@ async function request(connection: Connection, url: URL): Promise<Page | string>
 
   const body = headers.get('transfer-encoding')?.toLowerCase().includes('chunked')
     ? readChunked(source)
-    : readPlain(source, headers.has('content-length') ? Number(headers.get('content-length')) : null)
+    : readPlain(source, contentLength(headers))
   return {
     type,
     charset: /charset="?([^";\s]+)/i.exec(contentType)?.[1] ?? null,
-    body: await collect(decode(body, headers.get('content-encoding'))),
+    body: await collect(decode(body, headers.get('content-encoding') ?? null)),
   }
+}
+
+/**
+ * PROBLEMA: `Number()` aceitava tamanhos como `0.5`. A leitura pedia meio byte, recebia uma parte vazia e
+ *   repetia para sempre sem devolver o controle, então nem o prazo do link disparava.
+ * SOLUÇÃO: aceitar só dígitos. `Source.read` também confere o prazo pelo relógio e recusa leitura que não avança.
+ * PROVA: teste "tamanho declarado inválido é recusado", em `supabase/tests/link.test.ts`.
+ * FONTES: RFC 9110 §8.6 (`Content-Length = 1*DIGIT`), https://www.rfc-editor.org/rfc/rfc9110#section-8.6
+ */
+function contentLength(headers: Map<string, string>): number | null {
+  const declared = headers.get('content-length')
+  if (declared === undefined) return null
+  if (!/^\d+$/.test(declared)) throw new IngestError('link_unreachable')
+  return Number(declared)
 }
 
 /** Leitura em sequência, com sobra guardada entre uma e outra. */
 class Source {
   #rest: Uint8Array = new Uint8Array(0)
   readonly #reader: ReadableStreamDefaultReader<Uint8Array>
-  constructor(reader: ReadableStreamDefaultReader<Uint8Array>) {
+  readonly #deadline: number
+  constructor(reader: ReadableStreamDefaultReader<Uint8Array>, deadline: number) {
     this.#reader = reader
+    this.#deadline = deadline
   }
 
   /** Até `max` bytes, ou nulo no fim da conexão. */
   async read(max: number): Promise<Uint8Array | null> {
+    // O temporizador não roda enquanto houver dados já recebidos; o relógio vale sempre.
+    if (Date.now() > this.#deadline) throw new IngestError('link_timeout')
+    if (!(max >= 1)) throw new IngestError('link_unreachable')
     while (this.#rest.length === 0) {
       const { done, value } = await this.#reader.read()
       if (done) return null
@@ -159,28 +179,31 @@ class Source {
     for (;;) {
       const byte = (await this.read(1))?.[0]
       if (byte === undefined || bytes.length > MAX_HEAD_BYTES) throw new IngestError('link_unreachable')
-      if (byte === 10) return new TextDecoder('latin1').decode(new Uint8Array(bytes)).replace(/\r$/, '')
+      if (byte === 10) return new TextDecoder().decode(new Uint8Array(bytes)).replace(/\r$/, '')
       bytes.push(byte)
     }
   }
 }
 
-async function readHead(source: Source): Promise<{ status: number; headers: Headers }> {
+async function readHead(source: Source): Promise<{ status: number; headers: Map<string, string> }> {
   const status = Number(/^HTTP\/1\.[01] (\d{3})/.exec(await source.line())?.[1])
   if (!status) throw new IngestError('link_unreachable')
-  const headers = new Headers()
+  // Um `Headers` recusaria valores com acento, e o site inteiro falharia por um cabeçalho que nem é usado.
+  const headers = new Map<string, string>()
   let size = 0
   for (let line = await source.line(); line !== ''; line = await source.line()) {
     size += line.length
     if (size > MAX_HEAD_BYTES) throw new IngestError('link_unreachable')
     const colon = line.indexOf(':')
-    if (colon > 0) headers.append(line.slice(0, colon).trim(), line.slice(colon + 1).trim())
+    if (colon < 1) continue
+    const name = line.slice(0, colon).trim().toLowerCase()
+    const value = line.slice(colon + 1).trim()
+    headers.set(name, headers.has(name) ? `${headers.get(name)}, ${value}` : value)
   }
   return { status, headers }
 }
 
 async function* readPlain(source: Source, length: number | null): AsyncGenerator<Uint8Array> {
-  if (length !== null && !(length >= 0)) throw new IngestError('link_unreachable')
   if (length !== null && length > LINK_MAX_BYTES) throw new IngestError('too_large')
   let left = length ?? Infinity
   while (left > 0) {

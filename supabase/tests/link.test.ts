@@ -2,7 +2,7 @@ import { createServer, type RequestListener, type Server } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { Duplex } from 'node:stream'
 import { gzipSync } from 'node:zlib'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isPublicAddress } from '../functions/ingest/address.ts'
 import { fetchLink, LINK_MAX_BYTES, type Network, pageText } from '../functions/ingest/link.ts'
 
@@ -31,6 +31,11 @@ async function site(listener: RequestListener, dns: Record<string, string[]> = {
   }
   return { network, dialed }
 }
+/** Resposta escrita byte a byte, para o que o servidor do Node não deixa enviar. */
+const raw = (network: Network, response: string | Uint8Array): Network => ({
+  ...network,
+  connect: async () => ({ readable: new Response(new Uint8Array(Buffer.from(response))).body!, writable: new WritableStream(), close() {} }),
+})
 const html: RequestListener = (_, res) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end('<p>olá</p>')
 
 describe('endereços', () => {
@@ -107,6 +112,44 @@ describe('download', () => {
     for (const path of ['declarado', 'partes', 'gzip']) {
       await expect(fetchLink(`http://exemplo.com/${path}`, network), path).rejects.toMatchObject({ code: 'too_large' })
     }
+  })
+
+  it('tamanho declarado inválido é recusado', async () => {
+    const { network } = await site(html)
+    for (const length of ['0.5', '1e1', '0x5', '-1', 'NaN', '', '5, 5', '+5']) {
+      const reply = raw(network, `HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: ${length}\r\n\r\nolá, mundo`)
+      await expect(fetchLink('http://exemplo.com/', reply), length).rejects.toMatchObject({ code: 'link_unreachable' })
+    }
+  })
+
+  it('o prazo vale mesmo com dados chegando sem pausa', async () => {
+    const { network } = await site(html)
+    let reads = 0
+    const endless = new TextEncoder().encode('HTTP/1.1 100 Continue\r\n\r\n')
+    // Sempre há dado pronto, então o temporizador não tem vez: quem encerra é o relógio.
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => ++reads)
+    const readable = new ReadableStream<Uint8Array>({ pull: (controller) => controller.enqueue(endless) })
+    const result = fetchLink('http://exemplo.com/', { ...network, connect: async () => ({ readable, writable: new WritableStream(), close() {} }) }, 5000)
+    await expect(result).rejects.toMatchObject({ code: 'link_timeout' })
+    now.mockRestore()
+    expect(reads).toBeGreaterThan(5000)
+  })
+
+  it('cabeçalho com acento não derruba a página, e o redirecionamento o entende', async () => {
+    const { network } = await site(html)
+    const page = await fetchLink('http://exemplo.com/', raw(network, 'HTTP/1.1 200 OK\r\nX-Autor: É assim\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\noi'))
+    expect(pageText(page)).toBe('oi')
+    const paths: string[] = []
+    const redirect: Network = {
+      ...network,
+      connect: async () => ({
+        readable: new Response('HTTP/1.1 302 Found\r\nLocation: /p/ação\r\n\r\n').body!,
+        writable: new WritableStream({ write: (chunk) => void paths.push(new TextDecoder().decode(chunk).split(' ')[1]!) }),
+        close() {},
+      }),
+    }
+    await fetchLink('http://exemplo.com/', redirect).catch(() => {})
+    expect(paths[1]).toBe('/p/a%C3%A7%C3%A3o')
   })
 
   it('erro do site, tipo errado, queda no meio e demora', async () => {

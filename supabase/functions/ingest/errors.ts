@@ -2,6 +2,7 @@
 export type ErrorCode =
   | 'file_missing'
   | 'too_large'
+  | 'pdf_too_large'
   | 'pdf_invalid'
   | 'pdf_password'
   | 'link_blocked'

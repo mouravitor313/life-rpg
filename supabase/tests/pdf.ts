@@ -14,13 +14,15 @@ export interface FakePdf {
   outline?: OutlineEntry[]
   /** Bytes sem uso, para chegar a um tamanho. */
   padding?: number
+  /** Marca o PDF como protegido por uma senha que ninguém informou. */
+  locked?: boolean
 }
 
 const hex = (text: string) => `<${Buffer.from(`\uFEFF${text}`, 'utf16le').swap16().toString('hex')}>`
 const escape = (text: string) => text.replace(/[\\()]/g, '\\$&')
 
 /** Monta um PDF válido, só com conteúdo fictício. */
-export function fakePdf({ title, pages, outline = [], padding = 0 }: FakePdf): Uint8Array<ArrayBuffer> {
+export function fakePdf({ title, pages, outline = [], padding = 0, locked = false }: FakePdf): Uint8Array<ArrayBuffer> {
   const objects: (Buffer | null)[] = []
   const reserve = () => objects.push(null)
   const set = (id: number, ...parts: (string | Buffer)[]) => {
@@ -60,6 +62,13 @@ export function fakePdf({ title, pages, outline = [], padding = 0 }: FakePdf): U
   set(info, title === undefined ? '<< >>' : `<< /Title ${hex(title)} >>`)
   if (padding > 0) set(reserve(), ...stream(Buffer.alloc(padding, 0x20)))
 
+  let encrypt = ''
+  if (locked) {
+    const dict = reserve()
+    set(dict, `<< /Filter /Standard /V 1 /R 2 /P -4 /O <${'ab'.repeat(32)}> /U <${'cd'.repeat(32)}> >>`)
+    encrypt = ` /Encrypt ${dict} 0 R /ID [<${'01'.repeat(16)}> <${'01'.repeat(16)}>]`
+  }
+
   const parts: Buffer[] = [Buffer.from('%PDF-1.7\n')]
   let offset = parts[0]!.length
   const offsets = objects.map((body, i) => {
@@ -72,7 +81,7 @@ export function fakePdf({ title, pages, outline = [], padding = 0 }: FakePdf): U
   parts.push(
     Buffer.from(
       `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}` +
-        `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R /Info ${info} 0 R >>\nstartxref\n${offset}\n%%EOF\n`,
+        `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R /Info ${info} 0 R${encrypt} >>\nstartxref\n${offset}\n%%EOF\n`,
     ),
   )
   return new Uint8Array(Buffer.concat(parts))

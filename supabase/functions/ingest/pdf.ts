@@ -42,6 +42,7 @@ export async function readPdf(
       content: '',
       textPages: 0,
       textComplete: false,
+      textStop: null,
     }
     const parsing = elapsed()
     await onOutline(result)
@@ -94,7 +95,7 @@ async function pageOf(pdf: Pdf, dest: string | unknown[] | null): Promise<number
   }
 }
 
-async function readText(pdf: Pdf, hasTime: () => boolean): Promise<Pick<Extracted, 'content' | 'textPages' | 'textComplete'>> {
+async function readText(pdf: Pdf, hasTime: () => boolean): Promise<Pick<Extracted, 'content' | 'textPages' | 'textComplete' | 'textStop'>> {
   const parts: string[] = []
   let length = 0
   let textPages = 0
@@ -111,5 +112,7 @@ async function readText(pdf: Pdf, hasTime: () => boolean): Promise<Pick<Extracte
       // Página defeituosa: segue com as outras.
     }
   }
-  return { content: cleanContent(parts.join('\n\n')), textPages, textComplete: textPages === pdf.numPages && length <= CONTENT_MAX }
+  const full = length >= CONTENT_MAX
+  const textComplete = textPages === pdf.numPages && length <= CONTENT_MAX
+  return { content: cleanContent(parts.join('\n\n')), textPages, textComplete, textStop: textComplete ? null : full ? 'size' : 'time' }
 }

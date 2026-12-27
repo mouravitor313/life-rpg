@@ -16,6 +16,8 @@ export interface Extracted {
   textPages: number | null
   /** Falso quando o texto parou antes do fim. */
   textComplete: boolean
+  /** Por que parou: `size` se repete sempre no mesmo ponto; `time` depende da folga do servidor. */
+  textStop: 'size' | 'time' | null
 }
 
 /** Mesmos limites do banco. A lista de capítulos fica em cache nos aparelhos, por isso é curta. */

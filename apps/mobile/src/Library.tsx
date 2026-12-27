@@ -2,6 +2,7 @@ import {
   addLink,
   addPdf,
   checkPdf,
+  createSerialQueue,
   deletePdf,
   describeLibraryEvent,
   displayTitle,
@@ -36,6 +37,8 @@ import type { ModuleScreen } from './screens';
 import { supabase } from './supabase';
 
 const PAGE = 5;
+/** Uma extração por vez neste app; veja `createSerialQueue`. */
+const enqueue = createSerialQueue();
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface Picked {
@@ -93,8 +96,8 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   /** Arquivos cujo envio falhou, para tentar de novo sem escolher outra vez. Somem ao fechar o app. */
   const files = useRef(new Map<string, File>());
-  /** Extrações pedidas neste aparelho: a tentativa em andamento ou a falha que só ele viu. */
-  const [attempts, setAttempts] = useState<Record<string, LocalFailure | 'running'>>({});
+  /** Extrações pedidas neste aparelho: a que espera a vez, a em andamento ou a falha que só ele viu. */
+  const [attempts, setAttempts] = useState<Record<string, LocalFailure | 'waiting' | 'running'>>({});
   const list = listLibrary(items);
   const results = new Map(extractions.map((e) => [e.id, e]));
 
@@ -121,10 +124,13 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
   async function extract(item: LibraryItem) {
     if (item.kind === 'video') return;
     const attemptId = randomUUID();
-    setAttempts((all) => ({ ...all, [item.id]: 'running' }));
+    setAttempts((all) => ({ ...all, [item.id]: 'waiting' }));
     let failure: LocalFailure | null = null;
     try {
-      await requestExtraction(supabase!, item.id, attemptId);
+      await enqueue(() => {
+        setAttempts((all) => ({ ...all, [item.id]: 'running' }));
+        return requestExtraction(supabase!, item.id, attemptId);
+      });
     } catch (e) {
       failure = { attemptId, message: messageOf(e) };
     }
@@ -226,8 +232,8 @@ export function Library({ items, extractions, onChange, onSync }: Props) {
             {!missing && (
               <Chapters
                 title={title}
-                running={attempt === 'running'}
-                state={extractionState(item, extraction, new Date(), attempt === 'running' ? undefined : attempt)}
+                pending={typeof attempt === 'string' ? attempt : null}
+                state={extractionState(item, extraction, new Date(), typeof attempt === 'string' ? undefined : attempt)}
                 onExtract={() => void extract(item)}
               />
             )}
@@ -253,47 +259,42 @@ function Action({ label, title, onPress }: { label: string; title: string; onPre
 
 interface ChaptersProps {
   title: string;
-  running: boolean;
+  pending: 'waiting' | 'running' | null;
   state: ExtractionState;
   onExtract(): void;
 }
 
 /** Estado da extração e capítulos encontrados. */
-function Chapters({ title, running, state, onExtract }: ChaptersProps) {
+function Chapters({ title, pending, state, onExtract }: ChaptersProps) {
   const [open, setOpen] = useState(false);
-  if (running || state.kind === 'processing') {
-    return (
-      <Text style={styles.muted} accessibilityLiveRegion="polite">
-        Extraindo título, capítulos e texto…
-      </Text>
-    );
-  }
-  if (state.kind === 'ready') {
-    return (
-      <View style={styles.extraction}>
-        <Text style={styles.muted}>{state.message}</Text>
-        {state.chapters.length > 0 && (
-          <Action label={open ? 'Esconder capítulos' : 'Ver capítulos'} title={title} onPress={() => setOpen(!open)} />
-        )}
-        {open &&
-          state.chapters.map((chapter, i) => (
-            <View key={i} style={[styles.chapter, { paddingLeft: (chapter.level - 1) * 16 }]}>
-              <Text style={styles.chapterTitle}>{chapter.title}</Text>
-              {chapter.page !== null && <Text style={styles.muted}>p. {chapter.page}</Text>}
-            </View>
-          ))}
-      </View>
-    );
-  }
-  const failed = state.kind === 'failed';
+  const waiting =
+    pending === 'waiting'
+      ? 'Na fila: uma extração por vez…'
+      : pending === 'running' || state.kind === 'processing'
+        ? 'Extraindo título, capítulos e texto…'
+        : null;
   return (
     <View style={styles.extraction}>
-      <Text style={failed ? styles.late : styles.muted} accessibilityLiveRegion="polite">
-        {state.message}
+      <Text style={!waiting && state.kind === 'failed' ? styles.late : styles.muted} accessibilityLiveRegion="polite">
+        {waiting ?? state.message}
       </Text>
-      {state.kind !== 'unsupported' && (
-        <Action label={failed ? 'Tentar extrair de novo' : 'Extrair capítulos'} title={title} onPress={onExtract} />
+      {!waiting && state.action && (
+        <Action
+          label={state.action === 'retry' ? 'Tentar extrair de novo' : 'Extrair capítulos'}
+          title={title}
+          onPress={onExtract}
+        />
       )}
+      {state.chapters.length > 0 && (
+        <Action label={open ? 'Esconder capítulos' : 'Ver capítulos'} title={title} onPress={() => setOpen(!open)} />
+      )}
+      {open &&
+        state.chapters.map((chapter, i) => (
+          <View key={i} style={[styles.chapter, { paddingLeft: (chapter.level - 1) * 16 }]}>
+            <Text style={styles.chapterTitle}>{chapter.title}</Text>
+            {chapter.page !== null && <Text style={styles.muted}>p. {chapter.page}</Text>}
+          </View>
+        ))}
     </View>
   );
 }
